@@ -55,7 +55,7 @@ export function ProductGrid({
       {/* Header Row matching screenshot */}
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-2xl sm:text-[28px] font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-          {copy.catalog.newArrivals}
+          {copy.catalog.categoryTitle}
         </h2>
         <button
           type="button"
@@ -193,8 +193,8 @@ export function ProductGrid({
                     />
                   </button>
 
-                  {/* Quick View Bar on Hover / Focus */}
-                  <div className="absolute inset-x-3 bottom-3 z-10 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150">
+                  {/* Quick View Bar on Hover / Focus / Touch */}
+                  <div className="absolute inset-x-3 bottom-3 z-10 opacity-100 translate-y-0 md:opacity-0 md:translate-y-1 [@media(hover:none)]:opacity-100 [@media(hover:none)]:translate-y-0 md:group-hover:opacity-100 md:group-hover:translate-y-0 md:group-active:opacity-100 md:group-focus-within:opacity-100 md:group-focus-within:translate-y-0 transition-all duration-150">
                     <button
                       type="button"
                       onClick={() => onSelectProduct(product)}

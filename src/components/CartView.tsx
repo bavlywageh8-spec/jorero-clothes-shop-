@@ -1,4 +1,4 @@
-import { ArrowRight, Minus, Plus, Trash2, Truck, X } from 'lucide-react';
+import { ArrowUpRight, Minus, Plus, Trash2, Truck, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { formatEgp, UI_COPY } from '../data/catalog';
 import { CartItem, GarmentSize, Language, Product } from '../types';
@@ -11,6 +11,7 @@ interface CartViewProps {
   promoCode: string;
   promoDiscountPercent: number;
   freeShippingThresholdEgp: number;
+  firstOrderFreeShipping?: boolean;
   onBackToStore: () => void;
   onUpdateQty: (productId: string, size: GarmentSize, delta: number) => void;
   onRemoveItem: (productId: string, size: GarmentSize) => void;
@@ -26,6 +27,7 @@ export function CartView({
   promoCode,
   promoDiscountPercent,
   freeShippingThresholdEgp,
+  firstOrderFreeShipping = false,
   onBackToStore,
   onUpdateQty,
   onRemoveItem,
@@ -51,7 +53,11 @@ export function CartView({
   const discount = promoApplied ? Math.round((subtotal * promoDiscountPercent) / 100) : 0;
   const afterDiscount = subtotal - discount;
   const shippingCost =
-    afterDiscount >= freeShippingThresholdEgp || afterDiscount === 0 ? 0 : 75;
+    firstOrderFreeShipping ||
+    afterDiscount >= freeShippingThresholdEgp ||
+    afterDiscount === 0
+      ? 0
+      : 75;
   const total = afterDiscount + shippingCost;
 
   const handlePromoSubmit = (e: FormEvent) => {
@@ -212,7 +218,11 @@ export function CartView({
               <div className="rounded-xl border border-[#C8A887]/40 bg-[#C8A887]/10 p-3.5 flex items-center gap-3">
                 <Truck className="w-5 h-5 text-[#9A7148] dark:text-[#C8A887] shrink-0" />
                 <p className="text-xs text-zinc-700 dark:text-zinc-300">
-                  {lang === 'en'
+                  {firstOrderFreeShipping
+                    ? lang === 'en'
+                      ? 'Free shipping applied on your first order'
+                      : 'تم تفعيل الشحن المجاني على أول طلب لك'
+                    : lang === 'en'
                     ? `Free shipping on orders over ${freeShippingThresholdEgp} EGP`
                     : `شحن مجاني للطلبات فوق ${freeShippingThresholdEgp} جنيه`}
                 </p>
@@ -257,7 +267,7 @@ export function CartView({
               className="px-8 h-12 rounded-xl bg-[#D1B08E] hover:bg-[#C8A887] text-zinc-950 font-semibold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <span>{copy.cart.checkoutBtn}</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
         </div>

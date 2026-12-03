@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, Package, Star } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { formatEgp } from '../data/catalog';
+import { isJsonResponse, lookupLocalOrder } from '../lib/staticStore';
 import { Language, OrderRecord } from '../types';
 
 interface OrderTrackViewProps {
@@ -23,19 +24,38 @@ export function OrderTrackView({ lang, initialOrder, onBack, onOpenReview }: Ord
     setLoading(true);
     try {
       const res = await fetch(`/api/orders/lookup/${encodeURIComponent(query.trim())}`);
-      if (!res.ok) {
+      if (isJsonResponse(res)) {
+        if (!res.ok) {
+          setOrder(null);
+          setError(
+            lang === 'en'
+              ? 'No order found with that number. Try #JOR12345.'
+              : 'لم يتم العثور على طلب بهذا الرقم. جرب #JOR12345.'
+          );
+          return;
+        }
+        const data = await res.json();
+        setOrder(data.order);
+        return;
+      }
+      const localMatch = lookupLocalOrder(query.trim());
+      if (localMatch) {
+        setOrder(localMatch);
+      } else {
         setOrder(null);
         setError(
           lang === 'en'
             ? 'No order found with that number. Try #JOR12345.'
             : 'لم يتم العثور على طلب بهذا الرقم. جرب #JOR12345.'
         );
-        return;
       }
-      const data = await res.json();
-      setOrder(data.order);
     } catch {
-      setError('Unable to check order status right now.');
+      const localMatch = lookupLocalOrder(query.trim());
+      if (localMatch) {
+        setOrder(localMatch);
+      } else {
+        setError('Unable to check order status right now.');
+      }
     } finally {
       setLoading(false);
     }

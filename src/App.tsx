@@ -10,8 +10,10 @@ import { AdminDashboardView } from './components/AdminDashboardView';
 import { AdminLoginView } from './components/AdminLoginView';
 import { CartView } from './components/CartView';
 import { CheckoutView } from './components/CheckoutView';
+import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroCarousel } from './components/HeroCarousel';
+import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { OffersSection } from './components/OffersSection';
 import { OffersView } from './components/OffersView';
 import { OrderReviewView } from './components/OrderReviewView';
@@ -19,11 +21,18 @@ import { OrderTrackView } from './components/OrderTrackView';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProductGrid } from './components/ProductGrid';
+import { ProductQuickViewModal } from './components/ProductQuickViewModal';
 import { ReviewThanksView } from './components/ReviewThanksView';
 import { ShopSearchView } from './components/ShopSearchView';
 import { SupportChatWidget } from './components/SupportChatWidget';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import { PRODUCTS, UI_COPY } from './data/catalog';
+import {
+  getLocalOrders,
+  getLocalReviews,
+  isJsonResponse,
+  saveLocalOrder,
+} from './lib/staticStore';
 import {
   AppView,
   CartItem,
@@ -32,6 +41,7 @@ import {
   GarmentSize,
   Language,
   OrderRecord,
+  OrderReview,
   Product,
   StoreSettings,
   ThemeMode,
@@ -74,14 +84,18 @@ export default function App() {
   const [promoApplied, setPromoApplied] = useState(false);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
   const [trackedOrder, setTrackedOrder] = useState<OrderRecord | null>(null);
   const [wishlistOpen, setWishlistOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | null>(null);
+  const [supportChatOpen, setSupportChatOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [customerToken, setCustomerToken] = useState<string | null>(null);
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [customerOrders, setCustomerOrders] = useState<OrderRecord[]>([]);
+  const [customerOrdersLoaded, setCustomerOrdersLoaded] = useState(false);
 
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string>('');
@@ -91,12 +105,16 @@ export default function App() {
   const syncStorefront = useCallback(async () => {
     try {
       const res = await fetch('/api/storefront');
-      if (!res.ok) return;
-      const json = await res.json();
-      if (Array.isArray(json.products)) setProducts(json.products);
-      if (json.settings) setStoreSettings(json.settings);
+      if (res.ok && isJsonResponse(res)) {
+        const json = await res.json();
+        if (Array.isArray(json.products)) setProducts(json.products);
+        if (json.settings) setStoreSettings(json.settings);
+        if (Array.isArray(json.reviews)) setStoreReviews(json.reviews);
+        return;
+      }
+      setStoreReviews(getLocalReviews());
     } catch {
-      // Keep initial catalog if offline
+      setStoreReviews(getLocalReviews());
     }
   }, []);
 
@@ -132,19 +150,37 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [addedCartBanner]);
 
-  const fetchCustomerAccount = useCallback(async (token: string) => {
+  const fetchCustomerAccount = useCallback(async (token: string, fallbackEmail?: string) => {
+    if (token.startsWith('static-')) {
+      const localMatches = getLocalOrders().filter(
+        (o) =>
+          o.id !== '#JOR12345' &&
+          (!fallbackEmail || o.customerEmail?.toLowerCase() === fallbackEmail.toLowerCase())
+      );
+      setCustomerOrders(localMatches);
+      setCustomerOrdersLoaded(true);
+      return;
+    }
     try {
       const res = await fetch('/api/auth/me', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) return;
+      if (!res.ok || !isJsonResponse(res)) {
+        setCustomerOrdersLoaded(true);
+        return;
+      }
       const json = await res.json();
       if (json.customer) setCustomer(json.customer);
       if (Array.isArray(json.orders)) setCustomerOrders(json.orders);
+      setCustomerOrdersLoaded(true);
     } catch {
-      // Ignore transient failure
+      setCustomerOrdersLoaded(true);
     }
   }, []);
+
+  const firstOrderFreeShipping = Boolean(
+    customer && customerOrdersLoaded && customerOrders.length === 0
+  );
 
   const homeProducts = useMemo(() => {
     const list = products.filter((product) => {
@@ -241,6 +277,7 @@ export default function App() {
 
   const handlePlaceOrder = async (orderInput: {
     customerName: string;
+    email?: string;
     phone: string;
     address: string;
     paymentMethod: 'cod' | 'card';
@@ -250,38 +287,65 @@ export default function App() {
       headers.Authorization = `Bearer ${customerToken}`;
     }
 
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        customerName: orderInput.customerName,
-        phone: orderInput.phone,
-        address: orderInput.address,
-        paymentMethod: orderInput.paymentMethod,
-        promoCode: promoApplied ? storeSettings.promoCode : undefined,
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          customerName: orderInput.customerName,
+          email: orderInput.email,
+          phone: orderInput.phone,
+          address: orderInput.address,
+          paymentMethod: orderInput.paymentMethod,
+          promoCode: promoApplied ? storeSettings.promoCode : undefined,
+          items: cartItems.map((ci) => ({
+            productId: ci.productId,
+            size: ci.size,
+            quantity: ci.quantity,
+          })),
+        }),
+      });
+
+      if (isJsonResponse(res)) {
+        const data = await res.json();
+        if (!res.ok || !data.order) {
+          throw new Error(data.error || 'Failed to place order');
+        }
+        setCartItems([]);
+        setPromoApplied(false);
+        setCustomerOrders((prev) => [data.order, ...prev]);
+        return data.order;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('Failed to place order')) {
+        throw err;
+      }
+    }
+
+    const fallbackOrder = saveLocalOrder(
+      {
+        ...orderInput,
+        promoApplied,
+        promoDiscountPercent: storeSettings.promoDiscountPercent,
+        freeShippingThresholdEgp: storeSettings.freeShippingThresholdEgp,
+        firstOrderFreeShipping,
         items: cartItems.map((ci) => ({
           productId: ci.productId,
           size: ci.size,
           quantity: ci.quantity,
         })),
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.order) {
-      throw new Error(data.error || 'Failed to place order');
-    }
-
+      },
+      products
+    );
     setCartItems([]);
     setPromoApplied(false);
-    setCustomerOrders((prev) => [data.order, ...prev]);
-    return data.order;
+    setCustomerOrders((prev) => [fallbackOrder, ...prev]);
+    return fallbackOrder;
   };
 
   const openProductPage = (product: Product) => {
     setSelectedProduct(product);
-    setAppView('product');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setQuickViewProduct(product);
   };
 
   const handleNavigate = (section: 'home' | 'shop' | 'categories' | 'offers') => {
@@ -337,6 +401,7 @@ export default function App() {
     setCustomerToken(null);
     setCustomer(null);
     setCustomerOrders([]);
+    setCustomerOrdersLoaded(false);
   };
 
   const handleAdminLogout = async () => {
@@ -381,6 +446,43 @@ export default function App() {
     );
   }
 
+  if (appView === 'account') {
+    return (
+      <AccountView
+        lang={lang}
+        theme={theme}
+        products={products}
+        customer={customer}
+        customerOrders={customerOrders}
+        wishlistIds={wishlistIds}
+        cartCount={cartCount}
+        firstOrderFreeShipping={firstOrderFreeShipping}
+        authToken={customerToken}
+        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onToggleLang={() => setLang((prev) => (prev === 'en' ? 'ar' : 'en'))}
+        onOpenCart={() => {
+          setAppView('cart');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onBackToStore={() => handleNavigate('home')}
+        onAuthSuccess={(token, profile) => {
+          setCustomerToken(token);
+          setCustomer(profile);
+          fetchCustomerAccount(token, profile.email);
+          showToast(lang === 'en' ? `Signed in as ${profile.name}` : `مرحباً ${profile.name}`);
+        }}
+        onProfileUpdated={(profile) => setCustomer(profile)}
+        onLogout={handleCustomerLogout}
+        onToggleWishlist={handleToggleWishlist}
+        onOpenReview={(order) => {
+          setTrackedOrder(order);
+          setAppView('order-review');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAF8] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-200">
       <Header
@@ -391,6 +493,7 @@ export default function App() {
         cartPulseKey={cartPulseKey}
         wishlistCount={wishlistIds.length}
         customer={customer}
+        firstOrderFreeShipping={firstOrderFreeShipping}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onToggleLang={() => setLang((prev) => (prev === 'en' ? 'ar' : 'en'))}
         onOpenSearchPage={() => {
@@ -458,6 +561,7 @@ export default function App() {
             promoCode={storeSettings.promoCode}
             promoDiscountPercent={storeSettings.promoDiscountPercent}
             freeShippingThresholdEgp={storeSettings.freeShippingThresholdEgp}
+            firstOrderFreeShipping={firstOrderFreeShipping}
             onBackToStore={() => handleNavigate('home')}
             onUpdateQty={handleUpdateQty}
             onRemoveItem={handleRemoveCartItem}
@@ -476,6 +580,7 @@ export default function App() {
             promoApplied={promoApplied}
             promoDiscountPercent={storeSettings.promoDiscountPercent}
             freeShippingThresholdEgp={storeSettings.freeShippingThresholdEgp}
+            firstOrderFreeShipping={firstOrderFreeShipping}
             onPlaceOrder={handlePlaceOrder}
             onOrderConfirmed={(order) => {
               setTrackedOrder(order);
@@ -518,33 +623,17 @@ export default function App() {
             lang={lang}
             onContinueShopping={() => handleNavigate('home')}
           />
-        ) : appView === 'account' ? (
-          <AccountView
-            lang={lang}
-            products={products}
-            customer={customer}
-            customerOrders={customerOrders}
-            wishlistIds={wishlistIds}
-            authToken={customerToken}
-            onBackToStore={() => handleNavigate('home')}
-            onAuthSuccess={(token, profile) => {
-              setCustomerToken(token);
-              setCustomer(profile);
-              fetchCustomerAccount(token);
-              showToast(lang === 'en' ? `Signed in as ${profile.name}` : `مرحباً ${profile.name}`);
-            }}
-            onProfileUpdated={(profile) => setCustomer(profile)}
-            onLogout={handleCustomerLogout}
-            onToggleWishlist={handleToggleWishlist}
-            onViewOrderDetails={(order) => {
-              setTrackedOrder(order);
-              setAppView('order-track');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
         ) : (
           <>
             <HeroCarousel lang={lang} onCtaClick={handleHeroCta} />
+
+            <NewArrivalsSection
+              lang={lang}
+              products={products}
+              wishlistIds={wishlistIds}
+              onToggleWishlist={handleToggleWishlist}
+              onSelectProduct={openProductPage}
+            />
 
             <ProductGrid
               lang={lang}
@@ -566,42 +655,28 @@ export default function App() {
 
             <OffersSection
               lang={lang}
-              promoApplied={promoApplied}
-              promoCode={storeSettings.promoCode}
-              promoDiscountPercent={storeSettings.promoDiscountPercent}
-              customer={customer}
-              onApplySeasonalOffer={() => {
-                setPromoApplied(true);
-                showToast(copy.sections.offerApplied);
-              }}
-              onOpenAccount={() => {
-                setAppView('account');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              products={products}
+              wishlistIds={wishlistIds}
+              onViewAllOffers={() => handleNavigate('offers')}
+              onSelectProduct={openProductPage}
+              onToggleWishlist={handleToggleWishlist}
             />
           </>
         )}
       </main>
 
-      {/* Clean Minimalist Footer (left tagline and Light button removed per request) */}
-      <footer className="border-t border-stone-200 dark:border-zinc-800/80 bg-white/60 dark:bg-[#09090B]">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <span className="font-brand text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-            jorero
-          </span>
-
-          <div className="flex flex-wrap items-center gap-5 text-xs text-zinc-500 dark:text-zinc-400">
-            <button
-              type="button"
-              onClick={() => setPrivacyOpen(true)}
-              className="hover:text-zinc-900 dark:hover:text-zinc-100 underline underline-offset-4 cursor-pointer"
-            >
-              {copy.footer.privacy}
-            </button>
-            <span>{copy.footer.rights}</span>
-          </div>
-        </div>
-      </footer>
+      <Footer
+        lang={lang}
+        onNavigate={handleNavigate}
+        onOpenTrackOrder={() => {
+          setAppView('order-track');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenSupportChat={() => setSupportChatOpen(true)}
+        onOpenPrivacy={() => setLegalTab('privacy')}
+        onOpenTerms={() => setLegalTab('terms')}
+        onShowToast={showToast}
+      />
 
       <WishlistDrawer
         open={wishlistOpen}
@@ -618,12 +693,28 @@ export default function App() {
       />
 
       <PrivacyPolicyModal
-        open={privacyOpen}
+        open={legalTab !== null}
+        initialTab={legalTab || 'privacy'}
         lang={lang}
-        onClose={() => setPrivacyOpen(false)}
+        onClose={() => setLegalTab(null)}
       />
 
-      <SupportChatWidget lang={lang} customer={customer} />
+      <ProductQuickViewModal
+        product={quickViewProduct}
+        lang={lang}
+        isSaved={quickViewProduct ? wishlistIds.includes(quickViewProduct.id) : false}
+        reviews={storeReviews}
+        onClose={() => setQuickViewProduct(null)}
+        onToggleWishlist={handleToggleWishlist}
+        onAddToCart={handleAddToCart}
+      />
+
+      <SupportChatWidget
+        lang={lang}
+        customer={customer}
+        open={supportChatOpen}
+        onOpenChange={setSupportChatOpen}
+      />
 
       {/* Animated Add-to-Cart confirmation */}
       <AnimatePresence>
@@ -640,7 +731,7 @@ export default function App() {
               setAppView('cart');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`fixed bottom-20 ${
+            className={`fixed bottom-28 ${
               lang === 'ar' ? 'left-5' : 'right-5'
             } z-50 flex items-center gap-3 p-2.5 pr-4 rounded-2xl bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 shadow-2xl border border-[#C8A887]/50 cursor-pointer`}
           >
@@ -664,7 +755,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-20 ${lang === 'ar' ? 'left-5' : 'right-5'} z-50 px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold shadow-lg border border-zinc-800 dark:border-stone-200`}
+          className={`fixed bottom-28 ${lang === 'ar' ? 'left-5' : 'right-5'} z-50 px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold shadow-lg border border-zinc-800 dark:border-stone-200`}
         >
           {toastMessage}
         </div>

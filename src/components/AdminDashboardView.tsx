@@ -232,6 +232,7 @@ export function AdminDashboardView({
         priceEgp: Number(newProdPrice),
         stock: Number(newProdStock),
         materialEn: newProdMaterial,
+        isNewArrival: true,
       }),
     });
     if (res.ok) {
@@ -261,6 +262,21 @@ export function AdminDashboardView({
         Authorization: `Bearer ${adminToken}`,
       },
       body: JSON.stringify({ isOffer: !product.isOffer }),
+    });
+    if (res.ok) {
+      await loadDashboard();
+      onStorefrontUpdated();
+    }
+  };
+
+  const handleToggleProductNewArrival = async (product: Product) => {
+    const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({ isNewArrival: !product.isNewArrival }),
     });
     if (res.ok) {
       await loadDashboard();
@@ -870,6 +886,7 @@ export function AdminDashboardView({
                       <th className="py-3.5 px-4 font-medium">Category</th>
                       <th className="py-3.5 px-4 font-medium text-right">Price</th>
                       <th className="py-3.5 px-4 font-medium text-right">Stock</th>
+                      <th className="py-3.5 px-4 font-medium text-center">New Arrival</th>
                       <th className="py-3.5 px-5 font-medium text-right">Actions</th>
                     </tr>
                   </thead>
@@ -899,6 +916,19 @@ export function AdminDashboardView({
                           </td>
                           <td className="py-3 px-4 text-right tabular-nums text-zinc-600 dark:text-zinc-300">
                             {p.stock ?? 30}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleProductNewArrival(p)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
+                                p.isNewArrival
+                                  ? 'bg-[#C8A887] text-zinc-950'
+                                  : 'bg-stone-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                              }`}
+                            >
+                              {p.isNewArrival ? 'New Arrival' : 'Standard'}
+                            </button>
                           </td>
                           <td className="py-3 px-5 text-right">
                             <button

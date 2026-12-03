@@ -1,4 +1,4 @@
-import { ChevronRight, Heart, Search, ShoppingBag, Star } from 'lucide-react';
+import { ChevronRight, Eye, Heart, Search, ShoppingBag, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatEgp } from '../data/catalog';
 import { GarmentSize, Language, Product } from '../types';
@@ -124,7 +124,7 @@ export function ShopSearchView({
       {/* Dark Editorial Shop Banner matching Image 9 */}
       <div className="relative rounded-2xl overflow-hidden min-h-[170px] sm:min-h-[200px] bg-[#111114] border border-stone-200/80 dark:border-zinc-800/80 flex items-center">
         <img
-          src="/src/assets/images/product_utility_jacket_1796321205983.jpg"
+          src="./src/assets/images/product_utility_jacket_1796321205983.jpg"
           alt="jorero collection"
           referrerPolicy="no-referrer"
           className="absolute right-0 top-0 h-full w-2/3 object-cover opacity-55"
@@ -368,6 +368,17 @@ export function ShopSearchView({
                           }`}
                         />
                       </button>
+
+                      <div className="absolute inset-x-3 bottom-3 z-10 opacity-100 translate-y-0 md:opacity-0 md:translate-y-1 [@media(hover:none)]:opacity-100 [@media(hover:none)]:translate-y-0 md:group-hover:opacity-100 md:group-hover:translate-y-0 md:group-active:opacity-100 md:group-focus-within:opacity-100 md:group-focus-within:translate-y-0 transition-all duration-150">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(product)}
+                          className="w-full h-10 rounded-xl bg-black/80 hover:bg-black/95 backdrop-blur-md border border-white/15 px-3 flex items-center justify-center gap-2 text-xs font-semibold text-white hover:text-[#C8A887] transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                          <span>{lang === 'en' ? 'Quick View' : 'عرض سريع'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     <div className="p-4 flex items-end justify-between gap-2">

@@ -1,4 +1,4 @@
-import { ArrowRight, Check, ShoppingBag } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { formatEgp } from '../data/catalog';
 import { CartItem, CustomerProfile, Language, OrderRecord, Product } from '../types';
@@ -11,8 +11,10 @@ interface CheckoutViewProps {
   promoApplied: boolean;
   promoDiscountPercent: number;
   freeShippingThresholdEgp: number;
+  firstOrderFreeShipping?: boolean;
   onPlaceOrder: (order: {
     customerName: string;
+    email?: string;
     phone: string;
     address: string;
     paymentMethod: 'cod' | 'card';
@@ -29,12 +31,14 @@ export function CheckoutView({
   promoApplied,
   promoDiscountPercent,
   freeShippingThresholdEgp,
+  firstOrderFreeShipping = false,
   onPlaceOrder,
   onOrderConfirmed,
   onBackToCart,
 }: CheckoutViewProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [fullName, setFullName] = useState(customer?.name || '');
+  const [email, setEmail] = useState(customer?.email || '');
   const [phone, setPhone] = useState(customer?.phone || '');
   const [address, setAddress] = useState(customer?.address || '');
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'card'>('cod');
@@ -54,7 +58,11 @@ export function CheckoutView({
   const discount = promoApplied ? Math.round((subtotal * promoDiscountPercent) / 100) : 0;
   const afterDiscount = subtotal - discount;
   const shippingCost =
-    afterDiscount >= freeShippingThresholdEgp || afterDiscount === 0 ? 0 : 75;
+    firstOrderFreeShipping ||
+    afterDiscount >= freeShippingThresholdEgp ||
+    afterDiscount === 0
+      ? 0
+      : 75;
   const total = afterDiscount + shippingCost;
 
   const handleShippingNext = (e: FormEvent) => {
@@ -68,6 +76,7 @@ export function CheckoutView({
     try {
       const order = await onPlaceOrder({
         customerName: fullName.trim(),
+        email: email.trim() || undefined,
         phone: phone.trim(),
         address: address.trim(),
         paymentMethod,
@@ -100,6 +109,8 @@ export function CheckoutView({
                       ? 'bg-[#D1B08E] border-[#D1B08E] text-zinc-950'
                       : isDone
                       ? 'bg-[#4D8B4D] border-[#4D8B4D] text-white'
+                      : s.num === 3
+                      ? 'border-[#4D8B4D]/80 text-[#4D8B4D]'
                       : 'border-stone-300 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400'
                   }`}
                 >
@@ -150,6 +161,22 @@ export function CheckoutView({
 
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  {lang === 'en' ? 'Email Address' : 'البريد الإلكتروني'}{' '}
+                  <span className="text-zinc-400 font-normal">
+                    ({lang === 'en' ? 'Optional' : 'اختياري'})
+                  </span>
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full h-11 px-4 rounded-xl bg-stone-50 dark:bg-[#0D0D10] border border-stone-300 dark:border-zinc-800 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#C8A887]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                   {lang === 'en' ? 'Phone Number' : 'رقم الهاتف'}{' '}
                   <span className="text-red-500">*</span>
                 </label>
@@ -184,7 +211,7 @@ export function CheckoutView({
                   className="flex-1 h-12 rounded-xl bg-[#D1B08E] hover:bg-[#C8A887] text-zinc-950 font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <span>{lang === 'en' ? 'Continue to Payment' : 'المتابعة للدفع'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
             </form>
@@ -250,7 +277,7 @@ export function CheckoutView({
                   className="flex-1 h-12 rounded-xl bg-[#D1B08E] hover:bg-[#C8A887] text-zinc-950 font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>{lang === 'en' ? 'Review & Confirm' : 'مراجعة وتأكيد'}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -264,6 +291,9 @@ export function CheckoutView({
 
               <div className="rounded-xl bg-stone-50 dark:bg-[#0D0D10] border border-stone-200 dark:border-zinc-800 p-4 space-y-1.5 text-sm">
                 <p className="font-semibold text-zinc-900 dark:text-zinc-100">{fullName}</p>
+                {email.trim() && (
+                  <p className="text-zinc-600 dark:text-zinc-400">{email.trim()}</p>
+                )}
                 <p className="text-zinc-600 dark:text-zinc-400">{phone}</p>
                 <p className="text-zinc-600 dark:text-zinc-400">{address}</p>
                 <p className="text-xs text-[#9A7148] dark:text-[#C8A887] pt-1">
@@ -318,7 +348,7 @@ export function CheckoutView({
                       ? 'Confirm Order'
                       : 'تأكيد الطلب'}
                   </span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -333,22 +363,28 @@ export function CheckoutView({
           </button>
         </div>
 
-        {/* Right: Luxury Bag Panel matching Image 4 */}
-        <div className="lg:col-span-5 relative min-h-[280px] bg-gradient-to-br from-[#17171A] via-[#0E0E10] to-[#08080A] p-8 flex flex-col items-center justify-center text-center border-t lg:border-t-0 lg:border-l border-zinc-800/80">
-          <div className="w-44 h-52 rounded-2xl bg-gradient-to-b from-zinc-900 to-black border border-zinc-800 shadow-2xl flex flex-col items-center justify-center p-6 relative">
-            <div className="w-16 h-6 border-2 border-b-0 border-[#C8A887]/70 rounded-t-full -mt-10 mb-5" />
-            <span className="font-brand text-3xl font-semibold text-[#DFC3A6] tracking-tight">
-              jorero
-            </span>
-            <span className="mt-2 text-[10px] tracking-[0.22em] text-zinc-400">
-              STUDIO PACKAGING
-            </span>
-            <ShoppingBag className="w-5 h-5 text-zinc-600 mt-6" />
+        {/* Right: Luxury Bag Studio Photo matching reference */}
+        <div className="lg:col-span-5 relative min-h-[300px] lg:min-h-[460px] bg-[#0B0B0D] overflow-hidden border-t lg:border-t-0 lg:border-l border-zinc-800/80">
+          <img
+            src="./src/assets/images/checkout_jorero_bag_1796333646478.jpg"
+            alt="jorero studio shopping bag"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15"
+          />
+          <div
+            aria-hidden="true"
+            className="hidden lg:block absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#121215]/70 to-transparent"
+          />
+          <div className="relative z-10 h-full flex flex-col justify-end p-6">
+            <p className="text-xs font-medium text-zinc-300 tabular-nums">
+              {enrichedItems.length} {enrichedItems.length === 1 ? 'item' : 'items'} ·{' '}
+              {formatEgp(total, lang)}
+            </p>
           </div>
-          <p className="mt-6 text-xs text-zinc-400 tabular-nums">
-            {enrichedItems.length} {enrichedItems.length === 1 ? 'item' : 'items'} ·{' '}
-            {formatEgp(total, lang)}
-          </p>
         </div>
       </div>
     </div>

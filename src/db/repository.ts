@@ -117,7 +117,7 @@ const INITIAL_PRODUCTS: ProductDto[] = [
     rating: 4.7,
     reviewsCount: 76,
     stock: 64,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
     image: '/src/assets/images/product_obsidian_hoodie_1796321206646.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
@@ -149,7 +149,7 @@ const INITIAL_PRODUCTS: ProductDto[] = [
     rating: 4.8,
     reviewsCount: 124,
     stock: 92,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
     image: '/src/assets/images/product_sand_tee_1796321206518.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
@@ -181,7 +181,7 @@ const INITIAL_PRODUCTS: ProductDto[] = [
     rating: 4.9,
     reviewsCount: 98,
     stock: 38,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
     image: '/src/assets/images/product_utility_jacket_1796321205983.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
@@ -213,7 +213,7 @@ const INITIAL_PRODUCTS: ProductDto[] = [
     rating: 4.8,
     reviewsCount: 64,
     stock: 54,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
     image: '/src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
@@ -527,7 +527,7 @@ export async function createProductRecord(input: ProductDto): Promise<ProductDto
 
 export async function updateProductRecord(
   id: string,
-  updates: { priceEgp?: number; stock?: number; isOffer?: boolean }
+  updates: { priceEgp?: number; stock?: number; isOffer?: boolean; isNewArrival?: boolean }
 ): Promise<ProductDto | null> {
   try {
     await ensureSeeded();

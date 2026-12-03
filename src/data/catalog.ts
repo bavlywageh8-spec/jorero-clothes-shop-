@@ -15,7 +15,7 @@ export const HERO_SLIDES: HeroSlide[] = [
       en: 'Shop Now',
       ar: 'تسوق الآن',
     },
-    image: '/src/assets/images/hero_jorero_editorial_1796321205709.jpg',
+    image: './src/assets/images/hero_jorero_editorial_1796321205709.jpg',
     targetFilter: 'all',
     imageFocusClass: 'object-cover object-center md:object-[70%_25%]',
   },
@@ -33,7 +33,7 @@ export const HERO_SLIDES: HeroSlide[] = [
       en: 'Explore Outerwear',
       ar: 'استكشف الجواكيت',
     },
-    image: '/src/assets/images/product_utility_jacket_1796321205983.jpg',
+    image: './src/assets/images/product_utility_jacket_1796321205983.jpg',
     targetFilter: 'outerwear',
     imageFocusClass: 'object-cover object-center',
   },
@@ -51,7 +51,7 @@ export const HERO_SLIDES: HeroSlide[] = [
       en: 'View Hoodies',
       ar: 'عرض الهوديز',
     },
-    image: '/src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
+    image: './src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
     targetFilter: 'hoodies',
     imageFocusClass: 'object-cover object-center',
   },
@@ -84,9 +84,9 @@ export const PRODUCTS: Product[] = [
     discountPercent: 30,
     rating: 4.7,
     reviewsCount: 76,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
-    image: '/src/assets/images/product_obsidian_hoodie_1796321206646.jpg',
+    image: './src/assets/images/product_obsidian_hoodie_1796321206646.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     colorName: {
       en: 'Obsidian Black',
@@ -124,9 +124,9 @@ export const PRODUCTS: Product[] = [
     discountPercent: 50,
     rating: 4.8,
     reviewsCount: 124,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
-    image: '/src/assets/images/product_sand_tee_1796321206518.jpg',
+    image: './src/assets/images/product_sand_tee_1796321206518.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     colorName: {
       en: 'Beige',
@@ -164,9 +164,9 @@ export const PRODUCTS: Product[] = [
     discountPercent: 25,
     rating: 4.9,
     reviewsCount: 98,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
-    image: '/src/assets/images/product_utility_jacket_1796321205983.jpg',
+    image: './src/assets/images/product_utility_jacket_1796321205983.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     colorName: {
       en: 'Black',
@@ -204,9 +204,9 @@ export const PRODUCTS: Product[] = [
     discountPercent: 30,
     rating: 4.8,
     reviewsCount: 64,
-    isNewArrival: true,
+    isNewArrival: false,
     isOffer: true,
-    image: '/src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
+    image: './src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
     sizes: ['S', 'M', 'L', 'XL', 'XXL'],
     colorName: {
       en: 'Oatmeal Cream',
@@ -239,6 +239,7 @@ export const UI_COPY: Record<
     };
     catalog: {
       newArrivals: string;
+      categoryTitle: string;
       viewAll: string;
       all: string;
       hoodies: string;
@@ -312,6 +313,7 @@ export const UI_COPY: Record<
       tagline: string;
       rights: string;
       privacy: string;
+      terms: string;
     };
   }
 > = {
@@ -332,6 +334,7 @@ export const UI_COPY: Record<
     },
     catalog: {
       newArrivals: 'New Arrivals',
+      categoryTitle: 'Category',
       viewAll: 'View All',
       all: 'All',
       hoodies: 'Hoodies',
@@ -406,7 +409,8 @@ export const UI_COPY: Record<
     footer: {
       tagline: 'Minimalist studio essentials designed for calm contrast.',
       rights: '© 2026 jorero. All rights reserved.',
-      privacy: 'Privacy Policy',
+      privacy: 'Privacy policy',
+      terms: 'Terms and conditions',
     },
   },
   ar: {
@@ -426,6 +430,7 @@ export const UI_COPY: Record<
     },
     catalog: {
       newArrivals: 'وصل حديثاً',
+      categoryTitle: 'الفئات',
       viewAll: 'عرض الكل',
       all: 'الكل',
       hoodies: 'هوديز',
@@ -501,6 +506,7 @@ export const UI_COPY: Record<
       tagline: 'أساسيات أزياء بسيطة بتفاصيل دقيقة وتوازن هادئ.',
       rights: '© ٢٠٢٦ جوريرو. جميع الحقوق محفوظة.',
       privacy: 'سياسة الخصوصية',
+      terms: 'الشروط والأحكام',
     },
   },
 };

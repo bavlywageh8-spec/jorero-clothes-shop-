@@ -177,7 +177,7 @@ async function startServer() {
   // Public order placement persisted to PostgreSQL
   app.post('/api/orders', async (req, res) => {
     try {
-      const { customerName, phone, address, paymentMethod, items, promoCode } = req.body ?? {};
+      const { customerName, email, phone, address, paymentMethod, items, promoCode } = req.body ?? {};
       if (
         typeof customerName !== 'string' ||
         typeof phone !== 'string' ||
@@ -239,7 +239,17 @@ async function startServer() {
         ? Math.round((subtotal * settings.promoDiscountPercent) / 100)
         : 0;
       const afterDiscount = subtotal - discount;
-      const shipping = afterDiscount >= settings.freeShippingThresholdEgp ? 0 : 75;
+      let isFirstOrderFreeShipping = false;
+      if (session?.role === 'customer' && session.email) {
+        const priorOrders = await listOrders(session.email);
+        if (priorOrders.length === 0) {
+          isFirstOrderFreeShipping = true;
+        }
+      }
+      const shipping =
+        isFirstOrderFreeShipping || afterDiscount >= settings.freeShippingThresholdEgp
+          ? 0
+          : 75;
       const totalEgp = afterDiscount + shipping;
 
       const createdAtLabel = new Date().toLocaleDateString('en-US', {
@@ -248,9 +258,15 @@ async function startServer() {
         year: 'numeric',
       });
 
+      const explicitEmail =
+        typeof email === 'string' && isValidEmail(email.trim())
+          ? email.trim().toLowerCase().slice(0, 120)
+          : undefined;
+
       const newOrder = await createOrderRecord({
         userUid: session?.uid,
-        customerEmail: session?.role === 'customer' ? session.email : undefined,
+        customerEmail:
+          session?.role === 'customer' ? session.email : explicitEmail,
         customerName: customerName.trim().slice(0, 80),
         phone: phone.trim().slice(0, 30),
         address: address.trim().slice(0, 200),
@@ -328,19 +344,19 @@ async function startServer() {
     }
   });
 
-  // Google Sign-In via Firebase Auth verified on server + synced to PostgreSQL users table
-  app.post('/api/auth/google', async (req, res) => {
+  // Social Sign-In (Google & Apple via Firebase Auth) verified on server + synced to PostgreSQL
+  const handleSocialAuth = async (req: Request, res: Response) => {
     try {
       const { idToken } = req.body ?? {};
       if (typeof idToken !== 'string' || !idToken.trim()) {
-        res.status(400).json({ error: 'Google ID token is required.' });
+        res.status(400).json({ error: 'Social ID token is required.' });
         return;
       }
 
       const decoded = await adminAuth.verifyIdToken(idToken);
       const email = (decoded.email || '').trim().toLowerCase();
       if (!email) {
-        res.status(400).json({ error: 'Google account email unavailable.' });
+        res.status(400).json({ error: 'Account email unavailable from provider.' });
         return;
       }
       const displayName = (decoded.name || email.split('@')[0] || 'jorero Member').slice(0, 80);
@@ -387,10 +403,13 @@ async function startServer() {
         },
       });
     } catch (error) {
-      console.error('Google Sign-In verification failed:', error);
-      res.status(401).json({ error: 'Google Sign-In verification failed.' });
+      console.error('Social Sign-In verification failed:', error);
+      res.status(401).json({ error: 'Social Sign-In verification failed.' });
     }
-  });
+  };
+
+  app.post('/api/auth/google', handleSocialAuth);
+  app.post('/api/auth/social', handleSocialAuth);
 
   // Customer Email/Password Auth backed by PostgreSQL
   app.post('/api/auth/register', async (req, res) => {
@@ -878,7 +897,7 @@ async function startServer() {
         rating: 4.8,
         reviewsCount: 12,
         stock: typeof stock === 'number' && stock >= 0 ? Math.round(stock) : 25,
-        isNewArrival: true,
+        isNewArrival: req.body?.isNewArrival !== false,
         isOffer: false,
         image: imageMap[validCat],
         sizes: ['S', 'M', 'L', 'XL', 'XXL'],
@@ -899,11 +918,17 @@ async function startServer() {
 
   app.patch('/api/admin/products/:id', requireRole('admin'), async (req, res) => {
     try {
-      const { priceEgp, stock, isOffer } = req.body ?? {};
-      const updates: { priceEgp?: number; stock?: number; isOffer?: boolean } = {};
+      const { priceEgp, stock, isOffer, isNewArrival } = req.body ?? {};
+      const updates: {
+        priceEgp?: number;
+        stock?: number;
+        isOffer?: boolean;
+        isNewArrival?: boolean;
+      } = {};
       if (typeof priceEgp === 'number' && priceEgp > 0) updates.priceEgp = Math.round(priceEgp);
       if (typeof stock === 'number' && stock >= 0) updates.stock = Math.round(stock);
       if (typeof isOffer === 'boolean') updates.isOffer = isOffer;
+      if (typeof isNewArrival === 'boolean') updates.isNewArrival = isNewArrival;
 
       const updated = await updateProductRecord(req.params.id, updates);
       if (!updated) {

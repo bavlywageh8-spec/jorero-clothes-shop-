@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Heart } from 'lucide-react';
+import { ArrowUpRight, Check, Eye, Heart } from 'lucide-react';
 import { formatEgp } from '../data/catalog';
 import { GarmentSize, Language, Product } from '../types';
 
@@ -29,8 +29,17 @@ export function OffersView({
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-8 pt-6 pb-16 space-y-10">
-      {/* Special Offers Banner matching Image 7 */}
-      <div className="relative rounded-2xl overflow-hidden bg-[#0E130E] border border-zinc-800 grid grid-cols-1 lg:grid-cols-12 items-center min-h-[280px]">
+      {/* Special Offers Banner matching design */}
+      <div className="relative rounded-2xl overflow-hidden bg-[#0A0C0A] border border-zinc-800 grid grid-cols-1 lg:grid-cols-12 items-center min-h-[280px]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <div className="absolute -right-24 -top-24 w-[520px] h-[520px] rounded-full bg-[#7FA832]/15 blur-3xl" />
+          <div className="absolute right-[18%] -top-12 w-1.5 h-[140%] rotate-[28deg] bg-gradient-to-b from-transparent via-[#A4C654]/45 to-transparent" />
+          <div className="absolute right-[34%] -top-12 w-px h-[140%] rotate-[28deg] bg-gradient-to-b from-transparent via-[#A4C654]/25 to-transparent" />
+        </div>
+
         <div className="lg:col-span-7 p-8 sm:p-12 lg:p-14 space-y-4 z-10">
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">
             {lang === 'en' ? 'Special Offers' : 'عروض خاصة'}
@@ -44,7 +53,7 @@ export function OffersView({
             <button
               type="button"
               onClick={onApplyPromo}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#C8A887] hover:bg-[#D6B99B] text-zinc-950 font-semibold text-sm transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#D1B08E] hover:bg-[#C8A887] text-zinc-950 font-semibold text-sm transition-colors cursor-pointer"
             >
               {promoApplied ? <Check className="w-4 h-4" /> : null}
               <span>
@@ -54,18 +63,18 @@ export function OffersView({
                   ? `Apply Code ${promoCode}`
                   : `تفعيل كود ${promoCode}`}
               </span>
-              {!promoApplied && <ArrowRight className="w-4 h-4" />}
+              {!promoApplied && <ArrowUpRight className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        <div className="lg:col-span-5 relative h-full min-h-[200px] flex items-center justify-center p-8 bg-gradient-to-br from-[#23321E]/70 via-[#151D13] to-[#0B0E0B]">
-          <div className="text-center select-none">
-            <p className="text-xs font-semibold tracking-[0.25em] text-[#A4C654]">UP TO</p>
+        <div className="lg:col-span-5 relative h-full min-h-[210px] flex items-center justify-center p-8 z-10">
+          <div className="px-10 py-6 rounded-3xl bg-[#0D130C]/90 border border-[#A4C654]/30 shadow-[0_0_50px_rgba(164,198,84,0.18)] text-center select-none">
+            <p className="text-xs font-bold tracking-[0.25em] text-[#B7DC5B]">UP TO</p>
             <p className="text-6xl sm:text-7xl font-extrabold tracking-tight text-white tabular-nums leading-none my-1">
               50%
             </p>
-            <p className="text-xl font-bold tracking-[0.2em] text-[#A4C654]">OFF</p>
+            <p className="text-xl font-bold tracking-[0.2em] text-[#B7DC5B]">OFF</p>
           </div>
         </div>
       </div>
@@ -112,6 +121,17 @@ export function OffersView({
                     }`}
                   />
                 </button>
+
+                <div className="absolute inset-x-3 bottom-3 z-10 opacity-100 translate-y-0 md:opacity-0 md:translate-y-1 [@media(hover:none)]:opacity-100 [@media(hover:none)]:translate-y-0 md:group-hover:opacity-100 md:group-hover:translate-y-0 md:group-active:opacity-100 md:group-focus-within:opacity-100 md:group-focus-within:translate-y-0 transition-all duration-150">
+                  <button
+                    type="button"
+                    onClick={() => onSelectProduct(product)}
+                    className="w-full h-10 rounded-xl bg-black/80 hover:bg-black/95 backdrop-blur-md border border-white/15 px-3 flex items-center justify-center gap-2 text-xs font-semibold text-white hover:text-[#C8A887] transition-colors cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                    <span>{lang === 'en' ? 'Quick View' : 'عرض سريع'}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 flex items-center justify-between gap-2">

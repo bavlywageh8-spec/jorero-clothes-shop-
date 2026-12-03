@@ -1,4 +1,4 @@
-import { Heart, Menu, Moon, Search, ShoppingBag, Sun, User, X } from 'lucide-react';
+import { Heart, Menu, Moon, Search, ShoppingBag, Sun, Truck, User, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { UI_COPY } from '../data/catalog';
@@ -12,6 +12,7 @@ interface HeaderProps {
   cartPulseKey?: number;
   wishlistCount: number;
   customer: CustomerProfile | null;
+  firstOrderFreeShipping?: boolean;
   onToggleTheme: () => void;
   onToggleLang: () => void;
   onOpenSearchPage: () => void;
@@ -30,6 +31,7 @@ export function Header({
   cartPulseKey = 0,
   wishlistCount,
   customer,
+  firstOrderFreeShipping = false,
   onToggleTheme,
   onToggleLang,
   onOpenSearchPage,
@@ -251,6 +253,19 @@ export function Header({
             );
           })}
         </nav>
+      )}
+
+      {firstOrderFreeShipping && (
+        <div className="border-t border-[#C8A887]/35 bg-[#C8A887]/15 dark:bg-[#C8A887]/12 text-zinc-900 dark:text-[#DFC3A6]">
+          <div className="max-w-[1360px] mx-auto px-4 sm:px-8 h-8 flex items-center justify-center gap-2 text-xs font-semibold">
+            <Truck className="w-3.5 h-3.5 text-[#9A7148] dark:text-[#C8A887] shrink-0" />
+            <span>
+              {lang === 'en'
+                ? 'Free shipping on your first order'
+                : 'شحن مجاني على أول طلب لك'}
+            </span>
+          </div>
+        </div>
       )}
     </header>
   );

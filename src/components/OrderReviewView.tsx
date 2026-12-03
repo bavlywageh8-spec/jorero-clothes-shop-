@@ -1,5 +1,6 @@
 import { ArrowLeft, Star } from 'lucide-react';
 import { FormEvent, useState } from 'react';
+import { isJsonResponse, saveLocalReview } from '../lib/staticStore';
 import { Language, OrderRecord } from '../types';
 
 interface OrderReviewViewProps {
@@ -28,24 +29,35 @@ export function OrderReviewView({
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    const payload = {
+      orderId: order?.id || '#JOR12345',
+      stars,
+      reviewerName: reviewerName.trim() || undefined,
+      reviewText: reviewText.trim() || undefined,
+    };
     try {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderId: order?.id || '#JOR12345',
-          stars,
-          reviewerName: reviewerName.trim() || undefined,
-          reviewText: reviewText.trim() || undefined,
-        }),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to submit review');
+      if (isJsonResponse(res)) {
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Failed to submit review');
+        }
+        onReviewSubmitted();
+        return;
       }
+      saveLocalReview(payload);
       onReviewSubmitted();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to submit review right now.');
+      if (err instanceof Error && err.message.includes('Failed to submit')) {
+        setError(err.message);
+      } else {
+        saveLocalReview(payload);
+        onReviewSubmitted();
+      }
     } finally {
       setSubmitting(false);
     }

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { HERO_SLIDES, UI_COPY } from '../data/catalog';
 import { CategoryFilter, Language } from '../types';
@@ -72,7 +72,7 @@ export function HeroCarousel({ lang, onCtaClick }: HeroCarouselProps) {
               {isRtl ? (
                 <ArrowLeft className="w-4 h-4" strokeWidth={2} />
               ) : (
-                <ArrowRight className="w-4 h-4" strokeWidth={2} />
+                <ArrowUpRight className="w-4 h-4" strokeWidth={2} />
               )}
             </button>
           </div>
