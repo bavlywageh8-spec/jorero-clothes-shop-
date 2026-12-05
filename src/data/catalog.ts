@@ -515,3 +515,16 @@ export function formatEgp(amount: number, lang: Language): string {
   const formatted = new Intl.NumberFormat('en-US').format(amount);
   return lang === 'ar' ? `${formatted} ج.م` : `${formatted} EGP`;
 }
+
+/**
+ * Product images saved by the server can start with "/src/..." which breaks on static
+ * hosting under a sub-path (such as GitHub Pages project sites). Make them relative.
+ */
+export function resolveImageUrl(src: string): string {
+  if (typeof src === 'string' && src.startsWith('/src/')) return `.${src}`;
+  return src;
+}
+
+export function normalizeProducts(list: Product[]): Product[] {
+  return list.map((p) => ({ ...p, image: resolveImageUrl(p.image) }));
+}

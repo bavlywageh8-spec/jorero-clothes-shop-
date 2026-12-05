@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Check,
   Eye,
   EyeOff,
   FileText,
@@ -12,7 +11,6 @@ import {
   Moon,
   Package,
   ShoppingBag,
-  Star,
   Sun,
   Truck,
   User,
@@ -21,12 +19,9 @@ import { signInWithPopup } from 'firebase/auth';
 import { FormEvent, useEffect, useState } from 'react';
 import { formatEgp } from '../data/catalog';
 import { appleAuthProvider, auth, googleAuthProvider } from '../lib/firebase';
-import {
-  buildStaticSocialProfile,
-  isJsonResponse,
-  lookupLocalOrder,
-} from '../lib/staticStore';
-import { CustomerProfile, Language, OrderRecord, Product, ThemeMode } from '../types';
+import { buildStaticSocialProfile, isJsonResponse } from '../lib/staticStore';
+import { AccountTab, CustomerProfile, Language, OrderRecord, Product, ThemeMode } from '../types';
+import { TrackOrderPanel } from './TrackOrderPanel';
 
 interface AccountViewProps {
   lang: Language;
@@ -47,6 +42,10 @@ interface AccountViewProps {
   onToggleWishlist: (id: string) => void;
   onOpenReview: (order: OrderRecord) => void;
   authToken: string | null;
+  /** Tab to open first (for example 'track' right after placing an order). */
+  initialTab?: AccountTab;
+  /** Order to show first in the Track Order tab. */
+  focusOrder?: OrderRecord | null;
 }
 
 export function AccountView({
@@ -68,6 +67,8 @@ export function AccountView({
   onToggleWishlist,
   onOpenReview,
   authToken,
+  initialTab = 'profile',
+  focusOrder = null,
 }: AccountViewProps) {
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
   const [name, setName] = useState('');
@@ -80,28 +81,22 @@ export function AccountView({
   const [loading, setLoading] = useState(false);
 
   // Signed-in Profile Page tabs: My Profile (default), My Orders, Track Order, My Wishlist, Addresses
-  const [accountTab, setAccountTab] = useState<
-    'profile' | 'orders' | 'track' | 'wishlist' | 'addresses'
-  >('profile');
+  const [accountTab, setAccountTab] = useState<AccountTab>(initialTab);
   const [profileName, setProfileName] = useState(customer?.name || '');
   const [profilePhone, setProfilePhone] = useState(customer?.phone || '');
   const [profileAddress, setProfileAddress] = useState(customer?.address || '');
   const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
 
-  // Inline Track Order tab state
-  const [trackQuery, setTrackQuery] = useState(customerOrders[0]?.id || '#JOR12345');
-  const [trackedOrder, setTrackedOrder] = useState<OrderRecord | null>(
-    customerOrders[0] || null
+  // Order shown first inside the Track Order tab (the one just placed, or the latest one)
+  const [trackFocus, setTrackFocus] = useState<OrderRecord | null>(
+    focusOrder || customerOrders[0] || null
   );
-  const [trackError, setTrackError] = useState<string | null>(null);
-  const [trackLoading, setTrackLoading] = useState(false);
 
   useEffect(() => {
-    if (!trackedOrder && customerOrders.length > 0) {
-      setTrackedOrder(customerOrders[0]);
-      setTrackQuery(customerOrders[0].id);
+    if (!trackFocus && customerOrders.length > 0) {
+      setTrackFocus(customerOrders[0]);
     }
-  }, [customerOrders, trackedOrder]);
+  }, [customerOrders, trackFocus]);
 
   const isRtl = lang === 'ar';
 
@@ -240,54 +235,6 @@ export function AccountView({
     }
   };
 
-  const handleLookupOrder = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!trackQuery.trim()) return;
-    setTrackError(null);
-    setTrackLoading(true);
-    try {
-      const res = await fetch(`/api/orders/lookup/${encodeURIComponent(trackQuery.trim())}`);
-      if (isJsonResponse(res)) {
-        if (!res.ok) {
-          setTrackedOrder(null);
-          setTrackError(
-            lang === 'en'
-              ? 'No order found with that number. Try #JOR12345.'
-              : 'لم يتم العثور على طلب بهذا الرقم. جرب #JOR12345.'
-          );
-          return;
-        }
-        const data = await res.json();
-        setTrackedOrder(data.order);
-        return;
-      }
-      const localMatch = lookupLocalOrder(trackQuery.trim());
-      if (localMatch) {
-        setTrackedOrder(localMatch);
-      } else {
-        setTrackedOrder(null);
-        setTrackError(
-          lang === 'en'
-            ? 'No order found with that number. Try #JOR12345.'
-            : 'لم يتم العثور على طلب بهذا الرقم. جرب #JOR12345.'
-        );
-      }
-    } catch {
-      const localMatch = lookupLocalOrder(trackQuery.trim());
-      if (localMatch) {
-        setTrackedOrder(localMatch);
-      } else {
-        setTrackError(
-          lang === 'en'
-            ? 'Unable to check order status right now.'
-            : 'تعذر التحقق من حالة الطلب حالياً.'
-        );
-      }
-    } finally {
-      setTrackLoading(false);
-    }
-  };
-
   const TopStandaloneBar = (
     <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-zinc-800/80 bg-[#FAFAF8]/90 dark:bg-[#09090B]/90 backdrop-blur-md">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
@@ -295,31 +242,10 @@ export function AccountView({
           <button
             type="button"
             onClick={onBackToStore}
-            className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-stone-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-stone-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>{lang === 'en' ? 'Back' : 'رجوع'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onBackToStore}
             className="font-brand text-2xl sm:text-[26px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 hover:text-[#9A7148] dark:hover:text-[#C8A887] transition-colors cursor-pointer"
           >
             jorero
           </button>
-          <span className="hidden sm:inline-block text-xs text-zinc-400 dark:text-zinc-600">
-            /
-          </span>
-          <span className="hidden sm:inline-block text-xs font-medium text-zinc-500 dark:text-zinc-400">
-            {customer
-              ? lang === 'en'
-                ? 'My Profile'
-                : 'ملفي الشخصي'
-              : lang === 'en'
-              ? 'Account'
-              : 'الحساب'}
-          </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -384,14 +310,6 @@ export function AccountView({
       return lang === 'en' ? 'Order Placed' : 'تم الطلب';
     };
 
-    const trackSteps = [
-      { num: 1, label: lang === 'en' ? 'Order Placed' : 'تم الطلب' },
-      { num: 2, label: lang === 'en' ? 'Processing' : 'قيد التجهيز' },
-      { num: 3, label: lang === 'en' ? 'Shipped' : 'تم الشحن' },
-      { num: 4, label: lang === 'en' ? 'Delivered' : 'تم التسليم' },
-    ];
-    const activeTrackStep = trackedOrder?.statusStep ?? 4;
-
     return (
       <div className="min-h-screen flex flex-col bg-[#FAFAF8] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-200">
         {TopStandaloneBar}
@@ -421,13 +339,13 @@ export function AccountView({
                     [
                       { id: 'profile', label: lang === 'en' ? 'My Profile' : 'ملفي الشخصي', icon: User },
                       { id: 'orders', label: lang === 'en' ? 'My Orders' : 'طلباتي', icon: FileText },
-                      { id: 'track', label: lang === 'en' ? 'Track Order' : 'تتبع الطلب', icon: Package },
                       { id: 'wishlist', label: lang === 'en' ? 'My Wishlist' : 'المفضلة', icon: Heart },
                       { id: 'addresses', label: lang === 'en' ? 'Addresses' : 'العناوين', icon: MapPin },
                     ] as const
                   ).map((item) => {
                     const Icon = item.icon;
-                    const active = accountTab === item.id;
+                    const active =
+                      accountTab === item.id || (item.id === 'orders' && accountTab === 'track');
                     return (
                       <button
                         key={item.id}
@@ -610,7 +528,7 @@ export function AccountView({
                               <span
                                 className={`px-3 py-0.5 rounded-full text-xs font-semibold ${
                                   order.statusStep >= 4
-                                    ? 'bg-[#4D9E4D] text-white'
+                                    ? 'bg-emerald-400 text-zinc-950'
                                     : 'bg-[#C8A887]/25 text-[#9A7148] dark:text-[#DFC3A6]'
                                 }`}
                               >
@@ -644,14 +562,12 @@ export function AccountView({
                             <button
                               type="button"
                               onClick={() => {
-                                setTrackQuery(order.id);
-                                setTrackedOrder(order);
-                                setTrackError(null);
+                                setTrackFocus(order);
                                 setAccountTab('track');
                               }}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-[#9A7148] dark:text-[#C8A887] hover:underline cursor-pointer"
                             >
-                              <span>{lang === 'en' ? 'Track Order' : 'تتبع الطلب'}</span>
+                              <span>{lang === 'en' ? 'View Details' : 'عرض التفاصيل'}</span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </button>
                           </div>
@@ -663,137 +579,23 @@ export function AccountView({
               )}
 
               {accountTab === 'track' && (
-                <div className="space-y-6">
-                  <div>
-                    <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">
-                      {lang === 'en' ? 'Track Your Order' : 'تتبع طلبك'}
-                    </h2>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                      {lang === 'en'
-                        ? 'Enter any order number or select one of your orders below.'
-                        : 'أدخل رقم الطلب أو اختر أحد طلباتك لمتابعة حالته.'}
-                    </p>
-                  </div>
-
-                  <form onSubmit={handleLookupOrder} className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="text"
-                      value={trackQuery}
-                      onChange={(e) => setTrackQuery(e.target.value)}
-                      placeholder="#JOR12345"
-                      className="flex-1 h-11 px-4 rounded-xl bg-stone-50 dark:bg-[#141418] border border-stone-300 dark:border-zinc-700 text-sm tabular-nums text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-[#C8A887]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={trackLoading}
-                      className="px-6 h-11 rounded-xl bg-[#D1B08E] hover:bg-[#C8A887] text-zinc-950 text-sm font-semibold whitespace-nowrap cursor-pointer"
-                    >
-                      {trackLoading ? '...' : lang === 'en' ? 'Track Order' : 'تتبع الطلب'}
-                    </button>
-                  </form>
-
-                  {customerOrders.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {lang === 'en' ? 'Your orders:' : 'طلباتك:'}
-                      </span>
-                      {customerOrders.map((ord) => (
-                        <button
-                          key={ord.id}
-                          type="button"
-                          onClick={() => {
-                            setTrackQuery(ord.id);
-                            setTrackedOrder(ord);
-                            setTrackError(null);
-                          }}
-                          className={`px-3 py-1 rounded-lg text-xs font-semibold tabular-nums border transition-colors cursor-pointer ${
-                            trackedOrder?.id === ord.id
-                              ? 'border-[#C8A887] bg-[#C8A887]/15 text-[#9A7148] dark:text-[#DFC3A6]'
-                              : 'border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400'
-                          }`}
-                        >
-                          {ord.id}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {trackError && (
-                    <p className="text-xs text-amber-600 dark:text-amber-400">{trackError}</p>
-                  )}
-
-                  {trackedOrder && (
-                    <div className="rounded-2xl bg-stone-50/70 dark:bg-[#141418] border border-stone-200 dark:border-zinc-800/80 p-6 sm:p-8 space-y-7">
-                      <div className="flex items-center justify-between max-w-xl mx-auto">
-                        {trackSteps.map((s, idx) => {
-                          const done = s.num <= activeTrackStep;
-                          return (
-                            <div key={s.num} className="flex items-center flex-1 last:flex-none">
-                              <div className="flex flex-col items-center gap-2 text-center">
-                                <div
-                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
-                                    done
-                                      ? 'bg-[#4D9E4D] text-white'
-                                      : 'bg-stone-200 dark:bg-zinc-800 text-zinc-400'
-                                  }`}
-                                >
-                                  <Check className="w-5 h-5" strokeWidth={2.5} />
-                                </div>
-                                <span
-                                  className={`text-xs font-semibold whitespace-nowrap ${
-                                    done
-                                      ? 'text-zinc-900 dark:text-zinc-100'
-                                      : 'text-zinc-400 dark:text-zinc-500'
-                                  }`}
-                                >
-                                  {s.label}
-                                </span>
-                              </div>
-                              {idx < trackSteps.length - 1 && (
-                                <div
-                                  className={`flex-1 h-0.5 mx-2 sm:mx-4 -mt-6 ${
-                                    s.num < activeTrackStep
-                                      ? 'bg-[#4D9E4D]'
-                                      : 'bg-stone-200 dark:bg-zinc-800'
-                                  }`}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="pt-5 border-t border-stone-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm">
-                        <div>
-                          <p className="font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                            {trackedOrder.id} · {trackedOrder.customerName}
-                          </p>
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {trackedOrder.address} · {trackedOrder.createdAt}
-                          </p>
-                        </div>
-                        <p className="text-base font-bold tabular-nums text-zinc-900 dark:text-zinc-50">
-                          {formatEgp(trackedOrder.totalEgp, lang)}
-                        </p>
-                      </div>
-
-                      <div className="pt-4 border-t border-stone-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
-                          {lang === 'en'
-                            ? 'How was your experience with this order?'
-                            : 'كيف كانت تجربتك مع هذا الطلب؟'}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => onOpenReview(trackedOrder)}
-                          className="inline-flex items-center justify-center gap-2 px-5 h-10 rounded-xl bg-[#C8A887] hover:bg-[#D6B99B] text-zinc-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          <Star className="w-4 h-4 fill-zinc-950" />
-                          <span>{lang === 'en' ? 'Write a Review' : 'اكتب تقييمك'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => setAccountTab('orders')}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>{lang === 'en' ? 'My Orders' : 'طلباتي'}</span>
+                  </button>
+                <TrackOrderPanel
+                  key={trackFocus?.id || 'none'}
+                  lang={lang}
+                  initialOrder={trackFocus}
+                  myOrders={customerOrders}
+                  tone="profile"
+                  onOpenReview={onOpenReview}
+                />
                 </div>
               )}
 

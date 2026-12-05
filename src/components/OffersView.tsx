@@ -83,7 +83,11 @@ export function OffersView({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {offerProducts.map((product) => {
           const isSaved = wishlistIds.includes(product.id);
-          const discountPct = product.discountPercent ?? 25;
+          const discountPct =
+            product.discountPercent ??
+            (product.originalPriceEgp && product.originalPriceEgp > product.priceEgp
+              ? Math.round((1 - product.priceEgp / product.originalPriceEgp) * 100)
+              : 0);
 
           return (
             <article
@@ -105,9 +109,11 @@ export function OffersView({
                 </button>
 
                 {/* Discount Tag matching Image 7 */}
-                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#C8A887] text-zinc-950 text-xs font-bold tabular-nums">
-                  -{discountPct}%
-                </span>
+                {discountPct > 0 && (
+<span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#C8A887] text-zinc-950 text-xs font-bold tabular-nums">
+-{discountPct}%
+</span>
+)}
 
                 <button
                   type="button"

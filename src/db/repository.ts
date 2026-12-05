@@ -525,12 +525,34 @@ export async function createProductRecord(input: ProductDto): Promise<ProductDto
   }
 }
 
+export interface ProductUpdates {
+  priceEgp?: number;
+  originalPriceEgp?: number | null;
+  discountPercent?: number | null;
+  stock?: number;
+  isOffer?: boolean;
+  isNewArrival?: boolean;
+  image?: string;
+}
+
+export async function getProductRecord(id: string): Promise<ProductDto | null> {
+  try {
+    await ensureSeeded();
+    const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
+    return row ? mapProductRow(row) : null;
+  } catch (error) {
+    console.error('getProductRecord failed:', error);
+    throw new Error('Failed to load product.', { cause: error });
+  }
+}
+
 export async function updateProductRecord(
   id: string,
-  updates: { priceEgp?: number; stock?: number; isOffer?: boolean; isNewArrival?: boolean }
+  updates: ProductUpdates
 ): Promise<ProductDto | null> {
   try {
     await ensureSeeded();
+    if (Object.keys(updates).length === 0) return getProductRecord(id);
     const [updated] = await db
       .update(products)
       .set(updates)

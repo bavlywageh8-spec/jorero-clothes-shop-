@@ -20,6 +20,7 @@ import {
   findOrderById,
   GarmentSize,
   getClaimedAdmin,
+  getProductRecord,
   getStoreSettings,
   getSupportThreadWithSecret,
   hashThreadToken,
@@ -29,6 +30,7 @@ import {
   listSupportThreads,
   markSupportThreadRead,
   ProductDto,
+  type ProductUpdates,
   SupportChatMessageDto,
   updateCustomerProfileRecord,
   updateOrderStatusStep,
@@ -146,13 +148,46 @@ function requireRole(role: 'admin' | 'customer') {
   };
 }
 
+/** Accepts a small uploaded photo (data URL) or a normal image path/URL. Returns null if not valid. */
+function cleanImage(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 1_800_000) {
+    return v;
+  }
+  if (v.length > 0 && v.length <= 500 && /^(https?:\/\/|\.\/|\/)/.test(v)) return v;
+  return null;
+}
+
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  // Optional: allow the storefront to be hosted somewhere else (for example GitHub Pages).
+  // Set CORS_ORIGIN to a comma separated list such as https://yourname.github.io
+  const allowedOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    }
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+
+  // Product photos uploaded from the admin page are sent as small data URLs.
+  app.use(express.json({ limit: '3mb' }));
 
   // Public storefront catalog & settings backed by Cloud SQL PostgreSQL
   app.get('/api/storefront', async (_req, res) => {
@@ -862,10 +897,10 @@ async function startServer() {
         ? (category as ProductDto['category'])
         : 'hoodies';
       const imageMap: Record<ProductDto['category'], string> = {
-        hoodies: '/src/assets/images/product_obsidian_hoodie_1796321206646.jpg',
-        tees: '/src/assets/images/product_sand_tee_1796321206518.jpg',
-        outerwear: '/src/assets/images/product_utility_jacket_1796321205983.jpg',
-        pants: '/src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
+        hoodies: './src/assets/images/product_obsidian_hoodie_1796321206646.jpg',
+        tees: './src/assets/images/product_sand_tee_1796321206518.jpg',
+        outerwear: './src/assets/images/product_utility_jacket_1796321205983.jpg',
+        pants: './src/assets/images/product_oatmeal_hoodie_1796321207617.jpg',
       };
 
       const slugBase = nameEn.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -899,7 +934,7 @@ async function startServer() {
         stock: typeof stock === 'number' && stock >= 0 ? Math.round(stock) : 25,
         isNewArrival: req.body?.isNewArrival !== false,
         isOffer: false,
-        image: imageMap[validCat],
+        image: cleanImage(req.body?.image) ?? imageMap[validCat],
         sizes: ['S', 'M', 'L', 'XL', 'XXL'],
         colorName: { en: 'Studio Neutral', ar: 'محايد' },
         colors: [
@@ -918,17 +953,56 @@ async function startServer() {
 
   app.patch('/api/admin/products/:id', requireRole('admin'), async (req, res) => {
     try {
-      const { priceEgp, stock, isOffer, isNewArrival } = req.body ?? {};
-      const updates: {
-        priceEgp?: number;
-        stock?: number;
-        isOffer?: boolean;
-        isNewArrival?: boolean;
-      } = {};
-      if (typeof priceEgp === 'number' && priceEgp > 0) updates.priceEgp = Math.round(priceEgp);
-      if (typeof stock === 'number' && stock >= 0) updates.stock = Math.round(stock);
-      if (typeof isOffer === 'boolean') updates.isOffer = isOffer;
+      const { priceEgp, discountPercent, stock, isOffer, isNewArrival, image } = req.body ?? {};
+      const current = await getProductRecord(req.params.id);
+      if (!current) {
+        res.status(404).json({ error: 'Product not found' });
+        return;
+      }
+
+      const updates: ProductUpdates = {};
+
+      // Price + discount are calculated together:
+      //   priceEgp        = the normal price before any discount
+      //   discountPercent = 0-90, the selling price is calculated from both
+      if (typeof priceEgp === 'number' || typeof discountPercent === 'number') {
+        const currentBase = current.originalPriceEgp ?? current.priceEgp;
+        const base =
+          typeof priceEgp === 'number' && Number.isFinite(priceEgp) && priceEgp > 0
+            ? Math.round(priceEgp)
+            : currentBase;
+        const rawDiscount =
+          typeof discountPercent === 'number' && Number.isFinite(discountPercent)
+            ? discountPercent
+            : current.discountPercent ?? 0;
+        const discount = Math.min(90, Math.max(0, Math.round(rawDiscount)));
+        if (discount > 0) {
+          updates.priceEgp = Math.max(1, Math.round((base * (100 - discount)) / 100));
+          updates.originalPriceEgp = base;
+          updates.discountPercent = discount;
+          updates.isOffer = true;
+        } else {
+          updates.priceEgp = base;
+          updates.originalPriceEgp = null;
+          updates.discountPercent = null;
+          updates.isOffer = false;
+        }
+      }
+
+      if (typeof stock === 'number' && Number.isFinite(stock) && stock >= 0) {
+        updates.stock = Math.round(stock);
+      }
+      if (typeof isOffer === 'boolean' && updates.isOffer === undefined) updates.isOffer = isOffer;
       if (typeof isNewArrival === 'boolean') updates.isNewArrival = isNewArrival;
+
+      if (image !== undefined) {
+        const cleaned = cleanImage(image);
+        if (!cleaned) {
+          res.status(400).json({ error: 'Image must be a PNG, JPG or WebP under about 1.3 MB.' });
+          return;
+        }
+        updates.image = cleaned;
+      }
 
       const updated = await updateProductRecord(req.params.id, updates);
       if (!updated) {

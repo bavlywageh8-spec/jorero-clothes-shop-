@@ -105,7 +105,11 @@ export function OffersSection({
       {offerProducts.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {offerProducts.map((product) => {
-            const discountPct = product.discountPercent ?? 30;
+            const discountPct =
+            product.discountPercent ??
+            (product.originalPriceEgp && product.originalPriceEgp > product.priceEgp
+              ? Math.round((1 - product.priceEgp / product.originalPriceEgp) * 100)
+              : 0);
             const isSaved = wishlistIds.includes(product.id);
 
             return (
@@ -128,9 +132,11 @@ export function OffersSection({
                   </button>
 
                   {/* Gold discount pill top-right matching screenshot */}
-                  <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#D1B08E] text-zinc-950 text-xs font-bold tabular-nums shadow-sm">
-                    -{discountPct}%
-                  </span>
+                  {discountPct > 0 && (
+<span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#D1B08E] text-zinc-950 text-xs font-bold tabular-nums shadow-sm">
+-{discountPct}%
+</span>
+)}
 
                   <button
                     type="button"

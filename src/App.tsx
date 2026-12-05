@@ -26,7 +26,7 @@ import { ReviewThanksView } from './components/ReviewThanksView';
 import { ShopSearchView } from './components/ShopSearchView';
 import { SupportChatWidget } from './components/SupportChatWidget';
 import { WishlistDrawer } from './components/WishlistDrawer';
-import { PRODUCTS, UI_COPY } from './data/catalog';
+import { normalizeProducts, PRODUCTS, UI_COPY } from './data/catalog';
 import {
   getLocalOrders,
   getLocalReviews,
@@ -34,6 +34,7 @@ import {
   saveLocalOrder,
 } from './lib/staticStore';
 import {
+  AccountTab,
   AppView,
   CartItem,
   CategoryFilter,
@@ -87,6 +88,7 @@ export default function App() {
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
   const [trackedOrder, setTrackedOrder] = useState<OrderRecord | null>(null);
+  const [accountInitialTab, setAccountInitialTab] = useState<AccountTab>('profile');
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<'privacy' | 'terms' | null>(null);
   const [supportChatOpen, setSupportChatOpen] = useState(false);
@@ -107,7 +109,7 @@ export default function App() {
       const res = await fetch('/api/storefront');
       if (res.ok && isJsonResponse(res)) {
         const json = await res.json();
-        if (Array.isArray(json.products)) setProducts(json.products);
+        if (Array.isArray(json.products)) setProducts(normalizeProducts(json.products));
         if (json.settings) setStoreSettings(json.settings);
         if (Array.isArray(json.reviews)) setStoreReviews(json.reviews);
         return;
@@ -273,6 +275,22 @@ export default function App() {
       return true;
     }
     return false;
+  };
+
+  const handleRemovePromo = () => {
+    setPromoApplied(false);
+  };
+
+  // Signed-in customers track orders inside their profile; guests use the standalone page.
+  const openTrackOrder = (order?: OrderRecord) => {
+    if (order) setTrackedOrder(order);
+    if (customer) {
+      setAccountInitialTab('track');
+      setAppView('account');
+    } else {
+      setAppView('order-track');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handlePlaceOrder = async (orderInput: {
@@ -458,6 +476,8 @@ export default function App() {
         cartCount={cartCount}
         firstOrderFreeShipping={firstOrderFreeShipping}
         authToken={customerToken}
+        initialTab={accountInitialTab}
+        focusOrder={trackedOrder}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onToggleLang={() => setLang((prev) => (prev === 'en' ? 'ar' : 'en'))}
         onOpenCart={() => {
@@ -476,6 +496,7 @@ export default function App() {
         onToggleWishlist={handleToggleWishlist}
         onOpenReview={(order) => {
           setTrackedOrder(order);
+          setAccountInitialTab('track');
           setAppView('order-review');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -508,11 +529,13 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenAccount={() => {
+          setAccountInitialTab('profile');
           setAppView('account');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onTriggerAdmin={handleTriggerAdmin}
         onNavigate={handleNavigate}
+        onOpenTrackOrder={() => openTrackOrder()}
       />
 
       <main className="flex-1">
@@ -578,14 +601,15 @@ export default function App() {
             items={cartItems}
             customer={customer}
             promoApplied={promoApplied}
+            promoCode={storeSettings.promoCode}
             promoDiscountPercent={storeSettings.promoDiscountPercent}
             freeShippingThresholdEgp={storeSettings.freeShippingThresholdEgp}
             firstOrderFreeShipping={firstOrderFreeShipping}
+            onApplyPromo={handleApplyPromo}
+            onRemovePromo={handleRemovePromo}
             onPlaceOrder={handlePlaceOrder}
             onOrderConfirmed={(order) => {
-              setTrackedOrder(order);
-              setAppView('order-track');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              openTrackOrder(order);
               showToast(copy.cart.orderConfirmed);
             }}
             onBackToCart={() => {
@@ -608,10 +632,7 @@ export default function App() {
           <OrderReviewView
             lang={lang}
             order={trackedOrder}
-            onBack={() => {
-              setAppView('order-track');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onBack={() => openTrackOrder()}
             onReviewSubmitted={() => {
               syncStorefront();
               setAppView('review-thanks');
@@ -668,10 +689,7 @@ export default function App() {
       <Footer
         lang={lang}
         onNavigate={handleNavigate}
-        onOpenTrackOrder={() => {
-          setAppView('order-track');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onOpenTrackOrder={() => openTrackOrder()}
         onOpenSupportChat={() => setSupportChatOpen(true)}
         onOpenPrivacy={() => setLegalTab('privacy')}
         onOpenTerms={() => setLegalTab('terms')}

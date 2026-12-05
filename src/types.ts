@@ -14,6 +14,8 @@ export type CategoryFilter =
   | 'outerwear'
   | 'offers';
 
+export type AccountTab = 'profile' | 'orders' | 'track' | 'wishlist' | 'addresses';
+
 export type GarmentSize = 'S' | 'M' | 'L' | 'XL' | 'XXL';
 
 export type AppView =

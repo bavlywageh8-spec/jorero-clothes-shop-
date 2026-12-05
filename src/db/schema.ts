@@ -58,7 +58,7 @@ export const products = pgTable('products', {
   rating: real('rating').notNull().default(4.8),
   reviewsCount: integer('reviews_count').notNull().default(0),
   stock: integer('stock').notNull().default(25),
-  isNewArrival: boolean('is_new_arrival').notNull().default(true),
+  isNewArrival: boolean('is_new_arrival').notNull().default(false),
   isOffer: boolean('is_offer').notNull().default(false),
   image: text('image').notNull(),
   sizesJson: jsonb('sizes_json').$type<string[]>().notNull(),

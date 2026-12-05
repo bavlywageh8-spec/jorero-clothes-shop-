@@ -19,7 +19,8 @@ import {
   Users,
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { formatEgp } from '../data/catalog';
+import { formatEgp, normalizeProducts } from '../data/catalog';
+import { AdminProductsTable } from './AdminProductsTable';
 import {
   AdminMessage,
   Language,
@@ -86,8 +87,9 @@ export function AdminDashboardView({
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const [showAddProduct, setShowAddProduct] = useState(false);
+  const [addProductError, setAddProductError] = useState<string | null>(null);
   const [newProdName, setNewProdName] = useState('');
-  const [newProdCategory, setNewProdCategory] = useState<'hoodies' | 'tees' | 'outerwear'>('hoodies');
+  const [newProdCategory, setNewProdCategory] = useState<'hoodies' | 'tees' | 'outerwear' | 'pants'>('hoodies');
   const [newProdPrice, setNewProdPrice] = useState('1490');
   const [newProdStock, setNewProdStock] = useState('40');
   const [newProdMaterial, setNewProdMaterial] = useState('420 GSM Organic Cotton');
@@ -108,7 +110,7 @@ export function AdminDashboardView({
         return;
       }
       const json: DashboardPayload = await res.json();
-      setData(json);
+      setData({ ...json, products: normalizeProducts(json.products ?? []) });
       setSelectedThreadId((prev) => prev || json.supportThreads?.[0]?.id || null);
       setPromoCodeInput(json.settings.promoCode);
       setPromoDiscountInput(String(json.settings.promoDiscountPercent));
@@ -237,9 +239,19 @@ export function AdminDashboardView({
     });
     if (res.ok) {
       setNewProdName('');
+      setAddProductError(null);
       setShowAddProduct(false);
       await loadDashboard();
       onStorefrontUpdated();
+    } else {
+      let message = 'Could not save this piece. Please try again.';
+      try {
+        const body = await res.json();
+        if (body?.error) message = body.error;
+      } catch {
+        // keep default message
+      }
+      setAddProductError(message);
     }
   };
 
@@ -262,21 +274,6 @@ export function AdminDashboardView({
         Authorization: `Bearer ${adminToken}`,
       },
       body: JSON.stringify({ isOffer: !product.isOffer }),
-    });
-    if (res.ok) {
-      await loadDashboard();
-      onStorefrontUpdated();
-    }
-  };
-
-  const handleToggleProductNewArrival = async (product: Product) => {
-    const res = await fetch(`/api/admin/products/${encodeURIComponent(product.id)}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify({ isNewArrival: !product.isNewArrival }),
     });
     if (res.ok) {
       await loadDashboard();
@@ -847,13 +844,14 @@ export function AdminDashboardView({
                     <select
                       value={newProdCategory}
                       onChange={(e) =>
-                        setNewProdCategory(e.target.value as 'hoodies' | 'tees' | 'outerwear')
+                        setNewProdCategory(e.target.value as 'hoodies' | 'tees' | 'outerwear' | 'pants')
                       }
                       className="w-full h-10 px-3 rounded-lg bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 text-sm"
                     >
                       <option value="hoodies">Hoodies</option>
                       <option value="tees">Tees</option>
                       <option value="outerwear">Outerwear</option>
+                      <option value="pants">Pants</option>
                     </select>
                   </div>
                   <div>
@@ -875,76 +873,24 @@ export function AdminDashboardView({
                   >
                     Save Piece
                   </button>
+                  {addProductError && (
+                    <p className="sm:col-span-5 text-xs font-medium text-red-600 dark:text-red-400">
+                      {addProductError}
+                    </p>
+                  )}
                 </form>
               )}
 
-              <div className="rounded-2xl bg-white dark:bg-[#121215] border border-stone-200 dark:border-zinc-800 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-stone-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
-                    <tr>
-                      <th className="py-3.5 px-5 font-medium">Product</th>
-                      <th className="py-3.5 px-4 font-medium">Category</th>
-                      <th className="py-3.5 px-4 font-medium text-right">Price</th>
-                      <th className="py-3.5 px-4 font-medium text-right">Stock</th>
-                      <th className="py-3.5 px-4 font-medium text-center">New Arrival</th>
-                      <th className="py-3.5 px-5 font-medium text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-200 dark:divide-zinc-800/80">
-                    {data.products
-                      .filter((p) =>
-                        searchQuery
-                          ? p.name.en.toLowerCase().includes(searchQuery.toLowerCase())
-                          : true
-                      )
-                      .map((p) => (
-                        <tr key={p.id} className="hover:bg-stone-50 dark:hover:bg-zinc-900/40">
-                          <td className="py-3 px-5 font-medium flex items-center gap-3">
-                            <img
-                              src={p.image}
-                              alt={p.name.en}
-                              referrerPolicy="no-referrer"
-                              className="w-9 h-11 rounded-md object-cover bg-[#1C1C20]"
-                            />
-                            <span>{p.name.en}</span>
-                          </td>
-                          <td className="py-3 px-4 capitalize text-zinc-500 dark:text-zinc-400">
-                            {p.category}
-                          </td>
-                          <td className="py-3 px-4 text-right tabular-nums font-medium">
-                            {formatEgp(p.priceEgp, 'en')}
-                          </td>
-                          <td className="py-3 px-4 text-right tabular-nums text-zinc-600 dark:text-zinc-300">
-                            {p.stock ?? 30}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleProductNewArrival(p)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors ${
-                                p.isNewArrival
-                                  ? 'bg-[#C8A887] text-zinc-950'
-                                  : 'bg-stone-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
-                              }`}
-                            >
-                              {p.isNewArrival ? 'New Arrival' : 'Standard'}
-                            </button>
-                          </td>
-                          <td className="py-3 px-5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProduct(p.id)}
-                              aria-label={`Delete ${p.name.en}`}
-                              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-zinc-400 hover:text-red-500 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdminProductsTable
+                products={data.products}
+                adminToken={adminToken}
+                searchQuery={searchQuery}
+                onSaved={async () => {
+                  await loadDashboard();
+                  onStorefrontUpdated();
+                }}
+                onDelete={handleDeleteProduct}
+              />
             </div>
           ) : activeTab === 'orders' ? (
             <div className="rounded-2xl bg-white dark:bg-[#121215] border border-stone-200 dark:border-zinc-800 overflow-x-auto">

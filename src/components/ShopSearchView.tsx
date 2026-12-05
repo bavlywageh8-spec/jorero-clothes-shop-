@@ -66,9 +66,7 @@ export function ShopSearchView({
     }).length;
 
   const togglePriceBand = (band: PriceBand) => {
-    setSelectedPriceBands((prev) =>
-      prev.includes(band) ? prev.filter((b) => b !== band) : [...prev, band]
-    );
+    setSelectedPriceBands((prev) => (prev.includes(band) ? [] : [band]));
   };
 
   const filteredProducts = useMemo(() => {
@@ -262,10 +260,14 @@ export function ShopSearchView({
               ).map((band) => (
                 <label key={band.id} className="flex items-center gap-2.5 cursor-pointer">
                   <input
-                    type="checkbox"
+                    type="radio"
+                    name="shop-price-band"
                     checked={selectedPriceBands.includes(band.id)}
                     onChange={() => togglePriceBand(band.id)}
-                    className="rounded border-stone-400 accent-[#C8A887]"
+                    onClick={() => {
+                      if (selectedPriceBands.includes(band.id)) setSelectedPriceBands([]);
+                    }}
+                    className="accent-[#C8A887]"
                   />
                   <span className="tabular-nums">{band.label}</span>
                 </label>
@@ -356,6 +358,17 @@ export function ShopSearchView({
                         />
                       </button>
 
+                      {product.discountPercent ? (
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#D1B08E] text-zinc-950 text-xs font-bold tabular-nums">
+                          -{product.discountPercent}%
+                        </span>
+                      ) : null}
+                      {typeof product.stock === 'number' && product.stock <= 0 && (
+                        <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/75 text-white text-[11px] font-semibold">
+                          {lang === 'en' ? 'Out of stock' : 'نفدت الكمية'}
+                        </span>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => onToggleWishlist(product.id)}
@@ -392,6 +405,11 @@ export function ShopSearchView({
                         </button>
                         <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
                           {formatEgp(product.priceEgp, lang)}
+                          {product.originalPriceEgp && product.originalPriceEgp > product.priceEgp ? (
+                            <span className="ms-2 text-xs font-normal text-zinc-400 line-through">
+                              {formatEgp(product.originalPriceEgp, lang)}
+                            </span>
+                          ) : null}
                         </p>
                         <div className="mt-1.5 flex items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                           <Star className="w-3.5 h-3.5 fill-[#C8A887] text-[#C8A887]" />
@@ -405,8 +423,9 @@ export function ShopSearchView({
                       <button
                         type="button"
                         onClick={() => onQuickAdd(product, 'M')}
+                        disabled={typeof product.stock === 'number' && product.stock <= 0}
                         aria-label={`Quick add ${product.name[lang]}`}
-                        className="w-10 h-10 rounded-full border border-stone-200 dark:border-zinc-700 hover:border-[#C8A887] hover:bg-[#C8A887]/15 flex items-center justify-center text-zinc-700 dark:text-zinc-200 shrink-0 cursor-pointer transition-colors"
+                        className="w-10 h-10 rounded-xl disabled:opacity-40 disabled:cursor-not-allowed border border-stone-200 dark:border-zinc-700 hover:border-[#C8A887] hover:bg-[#C8A887]/15 flex items-center justify-center text-zinc-700 dark:text-zinc-200 shrink-0 cursor-pointer transition-colors"
                       >
                         <ShoppingBag className="w-4 h-4" />
                       </button>
