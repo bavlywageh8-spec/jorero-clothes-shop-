@@ -32,6 +32,7 @@ jobs:
       - name: Build static site
         run: npm run build
         env:
+          # Optional: address of your jorero server (set it under Settings > Secrets and variables > Actions > Variables)
           VITE_API_URL: ${{ vars.VITE_API_URL }}
 
       - name: Add .nojekyll for GitHub Pages
