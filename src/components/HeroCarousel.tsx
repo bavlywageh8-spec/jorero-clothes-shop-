@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, ArrowUpRight, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
+import { CSSProperties, useState } from 'react';
 import { HERO_SLIDES, UI_COPY } from '../data/catalog';
 import { CategoryFilter, Language } from '../types';
 
@@ -8,156 +8,94 @@ interface HeroCarouselProps {
   onCtaClick: (filter: CategoryFilter) => void;
 }
 
+/**
+ * Single full-width hero. The photo has no frame or banner: its edges fade into the
+ * page background, so it looks like part of the page. No arrows or slide dots.
+ */
 export function HeroCarousel({ lang, onCtaClick }: HeroCarouselProps) {
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
-  const slide = HERO_SLIDES[slideIndex];
+  const [imgError, setImgError] = useState(false);
+  const slide = HERO_SLIDES[0];
   const copy = UI_COPY[lang];
   const isRtl = lang === 'ar';
 
-  const handlePrev = () => {
-    setSlideIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  // Fade the photo out on the text side and at the top and bottom edges.
+  // In Arabic the whole photo is mirrored, so the same mask works on the other side.
+  const side = 'to right';
+  const mask = `linear-gradient(${side}, transparent 0%, rgba(0,0,0,0.55) 24%, #000 52%), linear-gradient(to bottom, transparent 0%, #000 18%, #000 70%, transparent 100%)`;
+  const maskStyle: CSSProperties = {
+    WebkitMaskImage: mask,
+    maskImage: mask,
+    WebkitMaskComposite: 'source-in',
+    maskComposite: 'intersect',
+    ...(isRtl ? { transform: 'scaleX(-1)' } : {}),
   };
 
-  const handleNext = () => {
-    setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
-  };
+  const trust = [
+    { icon: Truck, title: copy.trust.shippingTitle, sub: copy.trust.shippingSub },
+    { icon: RotateCcw, title: copy.trust.returnsTitle, sub: copy.trust.returnsSub },
+    { icon: ShieldCheck, title: copy.trust.paymentTitle, sub: copy.trust.paymentSub },
+  ];
 
   return (
-    <section id="home" className="max-w-[1360px] mx-auto px-4 sm:px-8 pt-4 sm:pt-6">
-      {/* Main Hero Frame */}
-      <div className="relative w-full min-h-[460px] sm:min-h-[540px] lg:min-h-[580px] rounded-2xl overflow-hidden bg-zinc-950 border border-stone-200/80 dark:border-zinc-800/80">
-        {!imgErrors[slide.id] ? (
-          <img
-            src={slide.image}
-            alt={slide.headline[lang]}
-            referrerPolicy="no-referrer"
-            onError={() => setImgErrors((prev) => ({ ...prev, [slide.id]: true }))}
-            className={`absolute inset-0 w-full h-full transition-opacity duration-300 ${
-              slide.imageFocusClass || 'object-cover object-center'
-            }`}
-          />
-        ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-zinc-950 to-stone-900" />
-        )}
-
-        {/* Measured contrast scrim ensuring >= 4.5:1 text legibility in both themes */}
-        <div
+    <section id="home" className="relative isolate overflow-hidden bg-[#09090B] text-white">
+      {!imgError && (
+        <img
+          src={slide.image}
+          alt=""
           aria-hidden="true"
-          className={`absolute inset-0 ${
-            isRtl
-              ? 'bg-gradient-to-l from-black/90 via-black/55 to-black/15'
-              : 'bg-gradient-to-r from-black/90 via-black/55 to-black/15'
-          }`}
+          referrerPolicy="no-referrer"
+          onError={() => setImgError(true)}
+          style={maskStyle}
+          className={`pointer-events-none absolute inset-y-0 end-0 w-full md:w-[72%] h-full object-cover object-[72%_28%] -z-10`}
         />
+      )}
+      {/* Keeps the headline readable on phones where the photo sits behind the text */}
+      <div
+        aria-hidden="true"
+        className={`absolute inset-0 -z-10 md:hidden ${
+          isRtl
+            ? 'bg-gradient-to-l from-[#09090B]/90 via-[#09090B]/55 to-transparent'
+            : 'bg-gradient-to-r from-[#09090B]/90 via-[#09090B]/55 to-transparent'
+        }`}
+      />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-28 -z-10 bg-gradient-to-t from-[#09090B] to-transparent" />
 
-        {/* Editorial Content */}
-        <div className="relative z-10 h-full min-h-[460px] sm:min-h-[540px] lg:min-h-[580px] flex flex-col justify-center px-8 sm:px-14 lg:px-20 max-w-2xl">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 pt-14 sm:pt-20 lg:pt-24">
+        <div className="min-h-[360px] sm:min-h-[430px] lg:min-h-[480px] flex flex-col justify-center max-w-xl">
           <h1
-            className="text-4xl sm:text-5xl lg:text-[64px] font-bold tracking-tight leading-[1.06] text-[#DFC3A6]"
+            className="text-5xl sm:text-6xl lg:text-[76px] font-bold tracking-tight leading-[1.04] text-[#E9D3BA]"
             style={{ textWrap: 'balance' }}
           >
             {slide.headline[lang]}
           </h1>
-          <p className="mt-4 sm:mt-5 text-base sm:text-xl text-zinc-200 font-normal leading-relaxed max-w-md">
+          <p className="mt-5 text-base sm:text-xl text-zinc-200 leading-relaxed max-w-md">
             {slide.subtitle[lang]}
           </p>
-          <div className="mt-7 sm:mt-8">
+          <div className="mt-8">
             <button
               type="button"
               onClick={() => onCtaClick(slide.targetFilter)}
-              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-[#C8A887] hover:bg-[#D6B99B] active:scale-[0.99] text-zinc-950 font-semibold text-sm sm:text-base transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#D1B08E] hover:bg-[#DFC3A6] active:scale-[0.99] text-zinc-950 font-semibold text-sm sm:text-base transition-all duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <span>{slide.ctaLabel[lang]}</span>
-              {isRtl ? (
-                <ArrowLeft className="w-4 h-4" strokeWidth={2} />
-              ) : (
-                <ArrowUpRight className="w-4 h-4" strokeWidth={2} />
-              )}
+              {isRtl ? <ArrowLeft className="w-4 h-4" strokeWidth={2} /> : <ArrowUpRight className="w-4 h-4" strokeWidth={2} />}
             </button>
           </div>
         </div>
 
-        {/* Left / Right Carousel Controls */}
-        <button
-          type="button"
-          onClick={handlePrev}
-          aria-label="Previous campaign slide"
-          className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8A887]"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleNext}
-          aria-label="Next campaign slide"
-          className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8A887]"
-        >
-          <ChevronRight className="w-5 h-5" />
-        </button>
-
-        {/* Minimalist Bottom Slide Indicators */}
-        <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-          {HERO_SLIDES.map((s, idx) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSlideIndex(idx)}
-              aria-label={`Go to slide ${idx + 1}`}
-              className={`h-1 rounded-full transition-all duration-200 cursor-pointer ${
-                idx === slideIndex
-                  ? 'w-7 bg-[#C8A887]'
-                  : 'w-2.5 bg-white/35 hover:bg-white/60'
-              }`}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* 3-Column Trust Proposition Bar matching design */}
-      <div className="mt-5 rounded-xl bg-white dark:bg-[#121215] border border-stone-200 dark:border-zinc-800/80 px-6 py-4 sm:py-5 transition-colors duration-200">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-8">
-          <div className="flex items-center sm:justify-center gap-3.5">
-            <div className="w-10 h-10 rounded-full border border-stone-200 dark:border-zinc-700/80 flex items-center justify-center text-zinc-700 dark:text-zinc-200 shrink-0">
-              <Truck className="w-[18px] h-[18px]" strokeWidth={1.6} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {copy.trust.shippingTitle}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {copy.trust.shippingSub}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center sm:justify-center gap-3.5">
-            <div className="w-10 h-10 rounded-full border border-stone-200 dark:border-zinc-700/80 flex items-center justify-center text-zinc-700 dark:text-zinc-200 shrink-0">
-              <RotateCcw className="w-[18px] h-[18px]" strokeWidth={1.6} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {copy.trust.returnsTitle}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {copy.trust.returnsSub}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center sm:justify-center gap-3.5">
-            <div className="w-10 h-10 rounded-full border border-stone-200 dark:border-zinc-700/80 flex items-center justify-center text-zinc-700 dark:text-zinc-200 shrink-0">
-              <ShieldCheck className="w-[18px] h-[18px]" strokeWidth={1.6} />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {copy.trust.paymentTitle}
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {copy.trust.paymentSub}
-              </p>
-            </div>
+        <div className="pb-8 sm:pb-10 pt-6">
+          <div className="rounded-2xl bg-white/[0.06] backdrop-blur-sm border border-white/10 px-5 sm:px-8 py-4 sm:py-5 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8">
+            {trust.map(({ icon: Icon, title, sub }) => (
+              <div key={title} className="flex items-center sm:justify-center gap-3.5">
+                <div className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-zinc-100 shrink-0">
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={1.6} />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-zinc-50">{title}</p>
+                  <p className="text-xs text-zinc-400">{sub}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

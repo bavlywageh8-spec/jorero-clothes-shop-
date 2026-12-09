@@ -4,6 +4,8 @@ import { useRef, useState } from 'react';
 import { UI_COPY } from '../data/catalog';
 import { CustomerProfile, Language, ThemeMode } from '../types';
 
+export type NavSection = 'home' | 'shop' | 'categories' | 'new' | 'best' | 'offers';
+
 interface HeaderProps {
   lang: Language;
   theme: ThemeMode;
@@ -20,8 +22,7 @@ interface HeaderProps {
   onOpenCartPage: () => void;
   onOpenAccount: () => void;
   onTriggerAdmin: () => void;
-  onNavigate: (section: 'home' | 'shop' | 'categories' | 'offers') => void;
-  onOpenTrackOrder?: () => void;
+  onNavigate: (section: NavSection) => void;
 }
 
 export function Header({
@@ -41,7 +42,6 @@ export function Header({
   onOpenAccount,
   onTriggerAdmin,
   onNavigate,
-  onOpenTrackOrder,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const logoClicksRef = useRef<{ count: number; lastClick: number }>({
@@ -51,14 +51,16 @@ export function Header({
 
   const copy = UI_COPY[lang];
 
-  const navItems: Array<{ id: 'home' | 'shop' | 'categories' | 'offers'; label: string }> = [
+  const navItems: Array<{ id: NavSection; label: string }> = [
     { id: 'home', label: copy.nav.home },
     { id: 'shop', label: copy.nav.shop },
     { id: 'categories', label: copy.nav.categories },
+    { id: 'new', label: lang === 'en' ? 'New Arrivals' : 'وصل حديثاً' },
+    { id: 'best', label: lang === 'en' ? 'Best Sellers' : 'الأكثر مبيعاً' },
     { id: 'offers', label: copy.nav.offers },
   ];
 
-  const handleLinkClick = (id: 'home' | 'shop' | 'categories' | 'offers') => {
+  const handleLinkClick = (id: NavSection) => {
     setMobileMenuOpen(false);
     onNavigate(id);
   };
@@ -121,15 +123,6 @@ export function Header({
               </button>
             );
           })}
-          {onOpenTrackOrder && (
-            <button
-              type="button"
-              onClick={onOpenTrackOrder}
-              className="relative py-1 whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8A887] rounded-sm"
-            >
-              {lang === 'en' ? 'Track Order' : 'تتبع الطلب'}
-            </button>
-          )}
         </nav>
 
         {/* Zone 3: Minimalist interactive storefront affordances */}
@@ -263,18 +256,6 @@ export function Header({
               </button>
             );
           })}
-          {onOpenTrackOrder && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenTrackOrder();
-              }}
-              className="px-3 py-2 text-sm font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer text-zinc-700 dark:text-zinc-300 hover:bg-stone-200/60 dark:hover:bg-zinc-800"
-            >
-              {lang === 'en' ? 'Track Order' : 'تتبع الطلب'}
-            </button>
-          )}
         </nav>
       )}
 

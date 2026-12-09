@@ -8,6 +8,8 @@ interface SupportChatWidgetProps {
   customer: CustomerProfile | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** International format, digits only (for example 201001234567). Set in Admin > Settings. */
+  whatsappNumber?: string;
 }
 
 export function SupportChatWidget({
@@ -15,6 +17,7 @@ export function SupportChatWidget({
   customer,
   open: controlledOpen,
   onOpenChange,
+  whatsappNumber,
 }: SupportChatWidgetProps) {
   const isRtl = lang === 'ar';
   const [internalOpen, setInternalOpen] = useState(false);
@@ -280,12 +283,13 @@ export function SupportChatWidget({
     inputPlaceholder: lang === 'en' ? 'Write a message...' : 'اكتب رسالتك هنا...',
     youLabel: lang === 'en' ? 'You' : 'أنت',
     supportLabel: lang === 'en' ? 'jorero Support' : 'فريق جوريرو',
-    newChat: lang === 'en' ? 'New Chat' : 'محادثة جديدة',
+    whatsappText: lang === 'en' ? 'Prefer WhatsApp? Chat with us' : 'تفضّل واتساب؟ تواصل معنا',
+    whatsappMessage: lang === 'en' ? 'Hello jorero, I need help with my order.' : 'مرحباً جوريرو، أحتاج مساعدة بخصوص طلبي.',
   };
 
   return (
     <div
-      className={`fixed bottom-12 ${isRtl ? 'left-5' : 'right-5'} z-40 flex flex-col ${
+      className={`fixed bottom-[140px] md:bottom-12 ${isRtl ? 'left-5' : 'right-5'} z-40 flex flex-col ${
         isRtl ? 'items-start' : 'items-end'
       } gap-3`}
     >
@@ -305,19 +309,6 @@ export function SupportChatWidget({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {thread && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setThread(null);
-                    setThreadToken(null);
-                    setErrorMsg(null);
-                  }}
-                  className="text-[11px] px-2 py-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
-                >
-                  {labels.newChat}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -368,6 +359,21 @@ export function SupportChatWidget({
 
           {errorMsg && (
             <p className="px-4 py-1.5 text-[11px] text-red-500 dark:text-red-400">{errorMsg}</p>
+          )}
+
+          {/* WhatsApp lives inside the support chat */}
+          {(whatsappNumber || '').replace(/\D/g, '') && (
+            <a
+              href={`https://wa.me/${(whatsappNumber || '').replace(/\D/g, '')}?text=${encodeURIComponent(
+                labels.whatsappMessage
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mx-3 mb-2 h-10 rounded-xl bg-[#25D366] hover:bg-[#1FBE5B] text-zinc-950 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              {labels.whatsappText}
+            </a>
           )}
 
           {/* Direct Message Composer */}

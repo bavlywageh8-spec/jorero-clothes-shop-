@@ -11,7 +11,10 @@ import { AdminLoginView } from './components/AdminLoginView';
 import { CartView } from './components/CartView';
 import { CheckoutView } from './components/CheckoutView';
 import { Footer } from './components/Footer';
-import { Header } from './components/Header';
+import { Header, type NavSection } from './components/Header';
+import { BestSellersSection } from './components/BestSellersSection';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { OutfitBuilder } from './components/OutfitBuilder';
 import { HeroCarousel } from './components/HeroCarousel';
 import { NewArrivalsSection } from './components/NewArrivalsSection';
 import { OffersSection } from './components/OffersSection';
@@ -23,7 +26,7 @@ import { ProductDetailView } from './components/ProductDetailView';
 import { ProductGrid } from './components/ProductGrid';
 import { ProductQuickViewModal } from './components/ProductQuickViewModal';
 import { ReviewThanksView } from './components/ReviewThanksView';
-import { ShopSearchView } from './components/ShopSearchView';
+import { ShopSearchView, type ShopCollection } from './components/ShopSearchView';
 import { SupportChatWidget } from './components/SupportChatWidget';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import { normalizeProducts, PRODUCTS, UI_COPY } from './data/catalog';
@@ -86,6 +89,7 @@ export default function App() {
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [shopCollection, setShopCollection] = useState<ShopCollection>('all');
   const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
   const [trackedOrder, setTrackedOrder] = useState<OrderRecord | null>(null);
   const [accountInitialTab, setAccountInitialTab] = useState<AccountTab>('profile');
@@ -362,12 +366,22 @@ export default function App() {
   };
 
   const openProductPage = (product: Product) => {
+    setQuickViewProduct(null);
     setSelectedProduct(product);
-    setQuickViewProduct(product);
+    setAppView('product');
+    window.scrollTo({ top: 0 });
   };
 
-  const handleNavigate = (section: 'home' | 'shop' | 'categories' | 'offers') => {
+  const handleNavigate = (section: NavSection) => {
     setActiveNav(section);
+    if (section === 'new' || section === 'best') {
+      setShopCollection(section);
+      setShopInitialTab('all');
+      setAppView('shop');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (section === 'shop' || section === 'categories') setShopCollection('all');
     if (section === 'home') {
       setAppView('store');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -505,7 +519,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF8] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-200">
+    <div className="min-h-screen flex flex-col pb-[60px] md:pb-0 bg-[#FAFAF8] text-zinc-900 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-200">
       <Header
         lang={lang}
         theme={theme}
@@ -519,6 +533,7 @@ export default function App() {
         onToggleLang={() => setLang((prev) => (prev === 'en' ? 'ar' : 'en'))}
         onOpenSearchPage={() => {
           setActiveNav('shop');
+          setShopCollection('all');
           setShopInitialTab('all');
           setAppView('shop');
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -535,7 +550,6 @@ export default function App() {
         }}
         onTriggerAdmin={handleTriggerAdmin}
         onNavigate={handleNavigate}
-        onOpenTrackOrder={() => openTrackOrder()}
       />
 
       <main className="flex-1">
@@ -544,11 +558,13 @@ export default function App() {
             lang={lang}
             products={products}
             initialTab={shopInitialTab}
+            collection={shopCollection}
             wishlistIds={wishlistIds}
             onBackHome={() => handleNavigate('home')}
             onSelectProduct={openProductPage}
             onToggleWishlist={handleToggleWishlist}
             onQuickAdd={(product, size) => handleAddToCart(product, size, 1)}
+            onQuickView={setQuickViewProduct}
           />
         ) : appView === 'offers' ? (
           <OffersView
@@ -568,12 +584,17 @@ export default function App() {
         ) : appView === 'product' && selectedProduct ? (
           <ProductDetailView
             product={selectedProduct}
+            products={products}
             lang={lang}
             isSaved={wishlistIds.includes(selectedProduct.id)}
+            reviews={storeReviews}
             onBackHome={() => handleNavigate('home')}
             onBackToShop={() => handleNavigate('shop')}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
+            onSelectProduct={openProductPage}
+            onQuickView={setQuickViewProduct}
+            onOpenSupport={() => setSupportChatOpen(true)}
           />
         ) : appView === 'cart' ? (
           <CartView
@@ -621,7 +642,10 @@ export default function App() {
           <OrderTrackView
             lang={lang}
             initialOrder={trackedOrder}
-            onBack={() => setAppView(customer ? 'account' : 'store')}
+            onBack={() => {
+              setAppView(customer ? 'account' : 'store');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onOpenReview={(order) => {
               setTrackedOrder(order);
               setAppView('order-review');
@@ -647,6 +671,21 @@ export default function App() {
         ) : (
           <>
             <HeroCarousel lang={lang} onCtaClick={handleHeroCta} />
+
+            <BestSellersSection
+              lang={lang}
+              products={products}
+              onSelectProduct={openProductPage}
+              onQuickView={setQuickViewProduct}
+              onViewAll={() => handleNavigate('best')}
+            />
+
+            <OutfitBuilder
+              lang={lang}
+              products={products}
+              enabled={storeSettings.outfitBuilderEnabled !== false}
+              onAddToCart={handleAddToCart}
+            />
 
             <NewArrivalsSection
               lang={lang}
@@ -689,7 +728,6 @@ export default function App() {
       <Footer
         lang={lang}
         onNavigate={handleNavigate}
-        onOpenTrackOrder={() => openTrackOrder()}
         onOpenSupportChat={() => setSupportChatOpen(true)}
         onOpenPrivacy={() => setLegalTab('privacy')}
         onOpenTerms={() => setLegalTab('terms')}
@@ -732,6 +770,34 @@ export default function App() {
         customer={customer}
         open={supportChatOpen}
         onOpenChange={setSupportChatOpen}
+        whatsappNumber={storeSettings.whatsappNumber}
+      />
+
+      <MobileBottomNav
+        lang={lang}
+        active={
+          appView === 'shop' ? 'shop' : appView === 'cart' ? 'cart' : null
+        }
+        wishlistCount={wishlistIds.length}
+        cartCount={cartCount}
+        onShop={() => handleNavigate('shop')}
+        onWishlist={() => setWishlistOpen(true)}
+        onCart={() => {
+          setAppView('cart');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onAccount={() => {
+          setAccountInitialTab('profile');
+          setAppView('account');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onSearch={() => {
+          setActiveNav('shop');
+          setShopCollection('all');
+          setShopInitialTab('all');
+          setAppView('shop');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       {/* Animated Add-to-Cart confirmation */}

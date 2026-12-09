@@ -61,11 +61,19 @@ export const products = pgTable('products', {
   isNewArrival: boolean('is_new_arrival').notNull().default(false),
   isOffer: boolean('is_offer').notNull().default(false),
   image: text('image').notNull(),
+  // Added for the product page redesign (see database/jorero-all.sql)
+  layout: text('layout').notNull().default('standard'),
+  outfitRole: text('outfit_role'),
+  isBestSeller: boolean('is_best_seller').notNull().default(false),
+  sku: text('sku'),
+  tagsJson: jsonb('tags_json').$type<string[]>(),
+  galleryJson: jsonb('gallery_json').$type<string[]>(),
+  sizeGuideJson: jsonb('size_guide_json').$type<Record<string, number[]>>(),
   sizesJson: jsonb('sizes_json').$type<string[]>().notNull(),
   colorNameEn: text('color_name_en').notNull(),
   colorNameAr: text('color_name_ar').notNull(),
   colorsJson: jsonb('colors_json')
-    .$type<Array<{ name: { en: string; ar: string }; hex: string }>>()
+    .$type<Array<{ name: { en: string; ar: string }; hex: string; image?: string }>>()
     .notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
@@ -139,6 +147,8 @@ export const storeSettingsTable = pgTable('store_settings', {
   promoDiscountPercent: integer('promo_discount_percent').notNull().default(15),
   promoEnabled: boolean('promo_enabled').notNull().default(true),
   supportEmail: text('support_email').notNull().default('studio@jorero.com'),
+  whatsappNumber: text('whatsapp_number'),
+  outfitBuilderEnabled: boolean('outfit_builder_enabled').notNull().default(true),
 });
 
 export const ordersRelations = relations(orders, ({ many }) => ({

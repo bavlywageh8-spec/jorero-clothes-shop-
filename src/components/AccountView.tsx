@@ -235,6 +235,9 @@ export function AccountView({
     }
   };
 
+  // Order tracking is only for customers who have made an order
+  const canTrack = customerOrders.length > 0 || Boolean(focusOrder);
+
   const TopStandaloneBar = (
     <header className="sticky top-0 z-30 border-b border-stone-200/80 dark:border-zinc-800/80 bg-[#FAFAF8]/90 dark:bg-[#09090B]/90 backdrop-blur-md">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
@@ -245,6 +248,14 @@ export function AccountView({
             className="font-brand text-2xl sm:text-[26px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 hover:text-[#9A7148] dark:hover:text-[#C8A887] transition-colors cursor-pointer"
           >
             jorero
+          </button>
+          <button
+            type="button"
+            onClick={onBackToStore}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-stone-300 dark:border-zinc-700 text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:border-[#C8A887] hover:text-[#9A7148] dark:hover:text-[#C8A887] transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+            <span>{lang === 'en' ? 'Back to shop' : 'العودة للمتجر'}</span>
           </button>
         </div>
 
@@ -341,11 +352,13 @@ export function AccountView({
                       { id: 'orders', label: lang === 'en' ? 'My Orders' : 'طلباتي', icon: FileText },
                       { id: 'wishlist', label: lang === 'en' ? 'My Wishlist' : 'المفضلة', icon: Heart },
                       { id: 'addresses', label: lang === 'en' ? 'Addresses' : 'العناوين', icon: MapPin },
-                    ] as const
+                      ...(canTrack
+                        ? [{ id: 'track', label: lang === 'en' ? 'Track Order' : 'تتبع الطلب', icon: Package }]
+                        : []),
+                    ] as Array<{ id: AccountTab; label: string; icon: typeof User }>
                   ).map((item) => {
                     const Icon = item.icon;
-                    const active =
-                      accountTab === item.id || (item.id === 'orders' && accountTab === 'track');
+                    const active = accountTab === item.id;
                     return (
                       <button
                         key={item.id}
@@ -578,7 +591,7 @@ export function AccountView({
                 </div>
               )}
 
-              {accountTab === 'track' && (
+              {accountTab === 'track' && canTrack && (
                 <div className="space-y-4">
                   <button
                     type="button"

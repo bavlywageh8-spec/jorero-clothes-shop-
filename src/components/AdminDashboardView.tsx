@@ -98,6 +98,8 @@ export function AdminDashboardView({
   const [promoDiscountInput, setPromoDiscountInput] = useState('15');
   const [promoEnabledInput, setPromoEnabledInput] = useState(true);
   const [shippingThresholdInput, setShippingThresholdInput] = useState('1000');
+  const [whatsappInput, setWhatsappInput] = useState('');
+  const [outfitEnabledInput, setOutfitEnabledInput] = useState(true);
   const [settingsSavedMsg, setSettingsSavedMsg] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
@@ -116,6 +118,8 @@ export function AdminDashboardView({
       setPromoDiscountInput(String(json.settings.promoDiscountPercent));
       setPromoEnabledInput(json.settings.promoEnabled);
       setShippingThresholdInput(String(json.settings.freeShippingThresholdEgp));
+      setWhatsappInput(json.settings.whatsappNumber ?? '');
+      setOutfitEnabledInput(json.settings.outfitBuilderEnabled !== false);
     } finally {
       setLoading(false);
     }
@@ -382,12 +386,23 @@ export function AdminDashboardView({
         promoCode: promoCodeInput,
         promoDiscountPercent: Number(promoDiscountInput),
         freeShippingThresholdEgp: Number(shippingThresholdInput),
+        whatsappNumber: whatsappInput,
+        outfitBuilderEnabled: outfitEnabledInput,
       }),
     });
     if (res.ok) {
       await loadDashboard();
       onStorefrontUpdated();
       setSettingsSavedMsg('Settings saved and synced to storefront.');
+    } else {
+      let message = 'Could not save settings.';
+      try {
+        const body = await res.json();
+        if (body?.error) message = body.error;
+      } catch {
+        // keep default message
+      }
+      setSettingsSavedMsg(message);
     }
   };
 
@@ -1192,6 +1207,33 @@ export function AdminDashboardView({
                   className="w-full h-10 px-3.5 rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 text-sm tabular-nums"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-medium mb-1.5 text-zinc-700 dark:text-zinc-300">
+                  WhatsApp number (shown inside the support chat)
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={whatsappInput}
+                  onChange={(e) => setWhatsappInput(e.target.value)}
+                  placeholder="201001234567"
+                  className="w-full h-10 px-3.5 rounded-xl bg-stone-50 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 text-sm tabular-nums"
+                />
+                <p className="mt-1.5 text-[11px] text-zinc-500">
+                  Country code first, digits only (Egypt: 20, then the number without the first 0). Leave empty to hide the WhatsApp button.
+                </p>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={outfitEnabledInput}
+                  onChange={(e) => setOutfitEnabledInput(e.target.checked)}
+                  className="accent-[#C8A887]"
+                />
+                <span>Show the &ldquo;Build your fit&rdquo; section on the home page</span>
+              </label>
 
               <label className="inline-flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
                 <input

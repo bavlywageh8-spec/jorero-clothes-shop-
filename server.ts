@@ -159,6 +159,40 @@ function cleanImage(value: unknown): string | null {
   return null;
 }
 
+function cleanColors(value: unknown) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 12) return null;
+  const out: Array<{ name: { en: string; ar: string }; hex: string; image?: string }> = [];
+  for (const item of value) {
+    const en = typeof item?.name?.en === 'string' ? item.name.en.trim().slice(0, 30) : '';
+    const ar = typeof item?.name?.ar === 'string' ? item.name.ar.trim().slice(0, 30) : '';
+    const hex = typeof item?.hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.hex) ? item.hex : null;
+    if (!en || !hex) return null;
+    const entry: { name: { en: string; ar: string }; hex: string; image?: string } = {
+      name: { en, ar: ar || en },
+      hex,
+    };
+    if (item.image !== undefined && item.image !== null && item.image !== '') {
+      const img = cleanImage(item.image);
+      if (!img) return null;
+      entry.image = img;
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
+function cleanSizeGuide(value: unknown): Record<string, number[]> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: Record<string, number[]> = {};
+  for (const [size, row] of Object.entries(value as Record<string, unknown>)) {
+    if (!['S', 'M', 'L', 'XL', 'XXL'].includes(size) || !Array.isArray(row) || row.length > 6) return null;
+    const nums = row.map((n) => Number(n));
+    if (nums.some((n) => !Number.isFinite(n) || n < 0 || n > 300)) return null;
+    out[size] = nums;
+  }
+  return out;
+}
+
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
@@ -935,6 +969,12 @@ async function startServer() {
         isNewArrival: req.body?.isNewArrival !== false,
         isOffer: false,
         image: cleanImage(req.body?.image) ?? imageMap[validCat],
+        layout: req.body?.layout === 'suit' ? 'suit' : 'standard',
+        outfitRole:
+          req.body?.outfitRole === 'top' || req.body?.outfitRole === 'bottom'
+            ? req.body.outfitRole
+            : null,
+        isBestSeller: false,
         sizes: ['S', 'M', 'L', 'XL', 'XXL'],
         colorName: { en: 'Studio Neutral', ar: 'محايد' },
         colors: [
@@ -951,9 +991,40 @@ async function startServer() {
     }
   });
 
+  // Full product details (extra photos, colour photos) for the product page
+  app.get('/api/products/:id', async (req, res) => {
+    try {
+      const product = await getProductRecord(req.params.id);
+      if (!product) {
+        res.status(404).json({ error: 'Product not found' });
+        return;
+      }
+      res.json({ product });
+    } catch (error: unknown) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Failed to load product.',
+      });
+    }
+  });
+
   app.patch('/api/admin/products/:id', requireRole('admin'), async (req, res) => {
     try {
-      const { priceEgp, discountPercent, stock, isOffer, isNewArrival, image } = req.body ?? {};
+      const {
+        priceEgp,
+        discountPercent,
+        stock,
+        isOffer,
+        isNewArrival,
+        image,
+        isBestSeller,
+        layout,
+        outfitRole,
+        sku,
+        tags,
+        gallery,
+        sizeGuide,
+        colors,
+      } = req.body ?? {};
       const current = await getProductRecord(req.params.id);
       if (!current) {
         res.status(404).json({ error: 'Product not found' });
@@ -994,6 +1065,47 @@ async function startServer() {
       }
       if (typeof isOffer === 'boolean' && updates.isOffer === undefined) updates.isOffer = isOffer;
       if (typeof isNewArrival === 'boolean') updates.isNewArrival = isNewArrival;
+      if (typeof isBestSeller === 'boolean') updates.isBestSeller = isBestSeller;
+      if (layout === 'suit' || layout === 'standard') updates.layout = layout;
+      if (outfitRole === 'top' || outfitRole === 'bottom' || outfitRole === null) {
+        updates.outfitRole = outfitRole;
+      }
+      if (typeof sku === 'string') updates.sku = sku.trim().slice(0, 40) || null;
+      if (Array.isArray(tags)) {
+        updates.tagsJson = tags
+          .filter((x): x is string => typeof x === 'string')
+          .map((x) => x.trim().slice(0, 30))
+          .filter(Boolean)
+          .slice(0, 12);
+      }
+      if (gallery !== undefined) {
+        if (!Array.isArray(gallery) || gallery.length > 8) {
+          res.status(400).json({ error: 'A product can have up to 8 extra photos.' });
+          return;
+        }
+        const cleaned = gallery.map((g: unknown) => cleanImage(g));
+        if (cleaned.some((g) => !g)) {
+          res.status(400).json({ error: 'Each photo must be a PNG, JPG or WebP under about 1.3 MB.' });
+          return;
+        }
+        updates.galleryJson = cleaned as string[];
+      }
+      if (sizeGuide !== undefined) {
+        const guide = cleanSizeGuide(sizeGuide);
+        if (!guide) {
+          res.status(400).json({ error: 'Size measurements must be numbers between 0 and 300.' });
+          return;
+        }
+        updates.sizeGuideJson = guide;
+      }
+      if (colors !== undefined) {
+        const cleanedColors = cleanColors(colors);
+        if (!cleanedColors) {
+          res.status(400).json({ error: 'Colours need a name and a hex colour like #1A1A1A.' });
+          return;
+        }
+        updates.colorsJson = cleanedColors;
+      }
 
       if (image !== undefined) {
         const cleaned = cleanImage(image);
@@ -1098,13 +1210,21 @@ async function startServer() {
 
   app.put('/api/admin/settings', requireRole('admin'), async (req, res) => {
     try {
-      const { promoEnabled, promoCode, promoDiscountPercent, freeShippingThresholdEgp } =
-        req.body ?? {};
+      const {
+        promoEnabled,
+        promoCode,
+        promoDiscountPercent,
+        freeShippingThresholdEgp,
+        whatsappNumber,
+        outfitBuilderEnabled,
+      } = req.body ?? {};
       const updates: Partial<{
         promoEnabled: boolean;
         promoCode: string;
         promoDiscountPercent: number;
         freeShippingThresholdEgp: number;
+        whatsappNumber: string;
+        outfitBuilderEnabled: boolean;
       }> = {};
       if (typeof promoEnabled === 'boolean') updates.promoEnabled = promoEnabled;
       if (typeof promoCode === 'string' && promoCode.trim()) {
@@ -1119,6 +1239,18 @@ async function startServer() {
       }
       if (typeof freeShippingThresholdEgp === 'number' && freeShippingThresholdEgp >= 0) {
         updates.freeShippingThresholdEgp = Math.round(freeShippingThresholdEgp);
+      }
+      if (typeof outfitBuilderEnabled === 'boolean') updates.outfitBuilderEnabled = outfitBuilderEnabled;
+      if (typeof whatsappNumber === 'string') {
+        const digits = whatsappNumber.replace(/\D/g, '');
+        if (digits === '') {
+          updates.whatsappNumber = '';
+        } else if (digits.length >= 8 && digits.length <= 15) {
+          updates.whatsappNumber = digits;
+        } else {
+          res.status(400).json({ error: 'WhatsApp number must be 8-15 digits with the country code.' });
+          return;
+        }
       }
       const saved = await updateStoreSettings(updates);
       res.json({ settings: saved });

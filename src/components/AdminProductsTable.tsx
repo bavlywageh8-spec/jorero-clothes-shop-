@@ -1,7 +1,9 @@
 import { Check, Star, Trash2, X } from 'lucide-react';
 import { ChangeEvent, useMemo, useRef, useState } from 'react';
 import { formatEgp } from '../data/catalog';
+import { fileToDataUrl } from '../lib/imageUpload';
 import { Product } from '../types';
+import { AdminProductEditor } from './AdminProductEditor';
 
 interface AdminProductsTableProps {
   products: Product[];
@@ -16,6 +18,7 @@ interface Draft {
   discount: string;
   stock: string;
   isNew: boolean;
+  isBest: boolean;
   image: string | null; // new photo as a small data URL, null = unchanged
 }
 
@@ -26,6 +29,7 @@ const initialDraft = (p: Product): Draft => ({
   discount: String(p.discountPercent ?? 0),
   stock: String(p.stock ?? 0),
   isNew: p.isNewArrival,
+  isBest: Boolean(p.isBestSeller),
   image: null,
 });
 
@@ -39,31 +43,6 @@ function validate(d: Draft) {
     discount: isWhole(d.discount) && discount >= 0 && discount <= 90,
     stock: isWhole(d.stock),
   };
-}
-
-/** Shrinks a chosen photo so it is small enough to store (max 900px, JPEG). */
-async function fileToDataUrl(file: File, maxSide = 900, quality = 0.85): Promise<string> {
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('That file is not a valid image.'));
-      el.src = objectUrl;
-    });
-    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Image processing is not available in this browser.');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', quality);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 const numberInput =
@@ -95,6 +74,7 @@ export function AdminProductsTable({
       d.discount.trim() !== i.discount ||
       d.stock.trim() !== i.stock ||
       d.isNew !== i.isNew ||
+      d.isBest !== i.isBest ||
       d.image !== null
     );
   };
@@ -151,6 +131,7 @@ export function AdminProductsTable({
       }
       if (d.stock.trim() !== i.stock) body.stock = Number(d.stock);
       if (d.isNew !== i.isNew) body.isNewArrival = d.isNew;
+      if (d.isBest !== i.isBest) body.isBestSeller = d.isBest;
       if (d.image) body.image = d.image;
 
       try {
@@ -306,6 +287,19 @@ export function AdminProductsTable({
                       >
                         <span>New</span>
                         {d.isNew && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={d.isBest}
+                        onClick={() => update(p, { isBest: !d.isBest })}
+                        className={`ms-1.5 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                          d.isBest
+                            ? 'bg-zinc-100 text-zinc-950 dark:bg-white'
+                            : 'border border-stone-300 dark:border-zinc-600 text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        <span>Best seller</span>
+                        {d.isBest && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
                       </button>
                     </div>
                   </td>
@@ -464,70 +458,14 @@ export function AdminProductsTable({
         </div>
       )}
 
-      {/* Details dialog */}
+      {/* Product details editor */}
       {detailsProduct && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={() => setDetailsId(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${detailsProduct.name.en} details`}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#121215] border border-stone-200 dark:border-zinc-800 p-6 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-50">
-                  {detailsProduct.name.en}
-                </h3>
-                <p className="text-sm text-zinc-500" dir="rtl">
-                  {detailsProduct.name.ar}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetailsId(null)}
-                aria-label="Close details"
-                className="w-9 h-9 rounded-full border border-stone-300 dark:border-zinc-700 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex gap-4">
-              <img
-                src={detailsProduct.image}
-                alt={detailsProduct.name.en}
-                referrerPolicy="no-referrer"
-                className="w-32 h-40 rounded-xl object-cover bg-[#1C1C20]"
-              />
-              <dl className="flex-1 grid grid-cols-2 gap-x-4 gap-y-2 text-sm content-start">
-                <dt className="text-zinc-500">Category</dt>
-                <dd className="capitalize">{detailsProduct.category}</dd>
-                <dt className="text-zinc-500">For</dt>
-                <dd className="capitalize">{detailsProduct.audience}</dd>
-                <dt className="text-zinc-500">Selling price</dt>
-                <dd className="tabular-nums">{formatEgp(detailsProduct.priceEgp, 'en')}</dd>
-                <dt className="text-zinc-500">Normal price</dt>
-                <dd className="tabular-nums">
-                  {formatEgp(detailsProduct.originalPriceEgp ?? detailsProduct.priceEgp, 'en')}
-                </dd>
-                <dt className="text-zinc-500">Discount</dt>
-                <dd className="tabular-nums">{detailsProduct.discountPercent ?? 0}%</dd>
-                <dt className="text-zinc-500">Stock</dt>
-                <dd className="tabular-nums">{detailsProduct.stock ?? 0}</dd>
-                <dt className="text-zinc-500">Sizes</dt>
-                <dd>{detailsProduct.sizes.join(', ')}</dd>
-                <dt className="text-zinc-500">Material</dt>
-                <dd>{detailsProduct.material.en}</dd>
-              </dl>
-            </div>
-            <p className="text-sm text-zinc-600 dark:text-zinc-300">
-              {detailsProduct.description.en}
-            </p>
-          </div>
-        </div>
+        <AdminProductEditor
+          product={detailsProduct}
+          adminToken={adminToken}
+          onClose={() => setDetailsId(null)}
+          onSaved={onSaved}
+        />
       )}
     </div>
   );

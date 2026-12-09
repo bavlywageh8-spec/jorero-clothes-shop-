@@ -6,7 +6,6 @@ import { Language } from '../types';
 interface FooterProps {
   lang: Language;
   onNavigate: (section: 'home' | 'shop' | 'categories' | 'offers') => void;
-  onOpenTrackOrder: () => void;
   onOpenSupportChat: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
@@ -22,7 +21,6 @@ const SOCIAL_LINKS = {
 export function Footer({
   lang,
   onNavigate,
-  onOpenTrackOrder,
   onOpenSupportChat,
   onOpenPrivacy,
   onOpenTerms,
@@ -181,15 +179,6 @@ export function Footer({
               {labels.customerCare}
             </h3>
             <ul className="space-y-2.5 text-sm text-zinc-500 dark:text-zinc-400">
-              <li>
-                <button
-                  type="button"
-                  onClick={onOpenTrackOrder}
-                  className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
-                >
-                  {labels.deliveryInfo}
-                </button>
-              </li>
               <li>
                 <button
                   type="button"

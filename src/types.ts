@@ -35,7 +35,13 @@ export type AppView =
 export interface ProductColorOption {
   name: Record<Language, string>;
   hex: string;
+  /** Optional photo shown on the product page when this colour is picked */
+  image?: string;
 }
+
+/** 'suit' = two-piece set page (colour first, 4 measurements). 'standard' = single garment page. */
+export type ProductLayout = 'suit' | 'standard';
+export type OutfitRole = 'top' | 'bottom';
 
 export interface Product {
   id: string;
@@ -54,6 +60,18 @@ export interface Product {
   stock?: number;
   isNewArrival: boolean;
   isOffer: boolean;
+  /** Set from the admin page. Best Sellers show only products with this on. */
+  isBestSeller?: boolean;
+  /** Which product page layout to use (admin controls it). Default 'standard'. */
+  layout?: ProductLayout;
+  /** Lets the product appear in the "Build your fit" section: a top or a bottom. */
+  outfitRole?: OutfitRole | null;
+  sku?: string;
+  tags?: string[];
+  /** Extra photos (the main photo is always first). Loaded with the product details. */
+  gallery?: string[];
+  /** Measurements in cm per size, in the order of the layout's labels. */
+  sizeGuide?: Record<string, number[]>;
   image: string;
   sizes: GarmentSize[];
   colorName: Record<Language, string>;
@@ -132,6 +150,10 @@ export interface StoreSettings {
   promoDiscountPercent: number;
   promoEnabled: boolean;
   supportEmail: string;
+  /** International format without +, e.g. 201001234567. Shown inside the support chat. */
+  whatsappNumber?: string;
+  /** Turns the "Build your fit" section on the home page on or off. */
+  outfitBuilderEnabled?: boolean;
 }
 
 export interface OrderReview {

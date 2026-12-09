@@ -32,10 +32,17 @@ export interface ProductDto {
   stock: number;
   isNewArrival: boolean;
   isOffer: boolean;
+  isBestSeller?: boolean;
+  layout?: 'suit' | 'standard';
+  outfitRole?: 'top' | 'bottom' | null;
+  sku?: string;
+  tags?: string[];
+  gallery?: string[];
+  sizeGuide?: Record<string, number[]>;
   image: string;
   sizes: GarmentSize[];
   colorName: { en: string; ar: string };
-  colors: Array<{ name: { en: string; ar: string }; hex: string }>;
+  colors: Array<{ name: { en: string; ar: string }; hex: string; image?: string }>;
 }
 
 export interface OrderDto {
@@ -93,6 +100,8 @@ export interface StoreSettingsDto {
   promoDiscountPercent: number;
   promoEnabled: boolean;
   supportEmail: string;
+  whatsappNumber?: string;
+  outfitBuilderEnabled?: boolean;
 }
 
 const INITIAL_PRODUCTS: ProductDto[] = [
@@ -449,7 +458,8 @@ export async function ensureSeeded(): Promise<void> {
   return seedPromise;
 }
 
-function mapProductRow(row: typeof products.$inferSelect): ProductDto {
+/** full = also include the extra photos and per-colour photos (product page only). */
+function mapProductRow(row: typeof products.$inferSelect, full = false): ProductDto {
   return {
     id: row.id,
     slug: row.slug,
@@ -467,10 +477,18 @@ function mapProductRow(row: typeof products.$inferSelect): ProductDto {
     stock: row.stock,
     isNewArrival: row.isNewArrival,
     isOffer: row.isOffer,
+    isBestSeller: row.isBestSeller,
+    layout: row.layout === 'suit' ? 'suit' : 'standard',
+    outfitRole: row.outfitRole === 'top' || row.outfitRole === 'bottom' ? row.outfitRole : null,
+    ...(row.sku ? { sku: row.sku } : {}),
+    ...(row.tagsJson && row.tagsJson.length ? { tags: row.tagsJson } : {}),
+    ...(row.sizeGuideJson ? { sizeGuide: row.sizeGuideJson } : {}),
+    ...(full && row.galleryJson && row.galleryJson.length ? { gallery: row.galleryJson } : {}),
     image: row.image,
     sizes: row.sizesJson as GarmentSize[],
     colorName: { en: row.colorNameEn, ar: row.colorNameAr },
-    colors: row.colorsJson,
+    // Colour photos can be large, so the product list leaves them out.
+    colors: full ? row.colorsJson : row.colorsJson.map(({ image: _image, ...rest }) => rest),
   };
 }
 
@@ -511,6 +529,10 @@ export async function createProductRecord(input: ProductDto): Promise<ProductDto
         stock: input.stock,
         isNewArrival: input.isNewArrival,
         isOffer: input.isOffer,
+        isBestSeller: input.isBestSeller ?? false,
+        layout: input.layout ?? 'standard',
+        outfitRole: input.outfitRole ?? null,
+        sku: input.sku ?? null,
         image: input.image,
         sizesJson: input.sizes,
         colorNameEn: input.colorName.en,
@@ -518,7 +540,7 @@ export async function createProductRecord(input: ProductDto): Promise<ProductDto
         colorsJson: input.colors,
       })
       .returning();
-    return mapProductRow(inserted);
+    return mapProductRow(inserted, true);
   } catch (error) {
     console.error('createProductRecord failed:', error);
     throw new Error('Failed to save product.', { cause: error });
@@ -526,6 +548,14 @@ export async function createProductRecord(input: ProductDto): Promise<ProductDto
 }
 
 export interface ProductUpdates {
+  layout?: 'suit' | 'standard';
+  outfitRole?: 'top' | 'bottom' | null;
+  isBestSeller?: boolean;
+  sku?: string | null;
+  tagsJson?: string[] | null;
+  galleryJson?: string[] | null;
+  sizeGuideJson?: Record<string, number[]> | null;
+  colorsJson?: Array<{ name: { en: string; ar: string }; hex: string; image?: string }>;
   priceEgp?: number;
   originalPriceEgp?: number | null;
   discountPercent?: number | null;
@@ -539,7 +569,7 @@ export async function getProductRecord(id: string): Promise<ProductDto | null> {
   try {
     await ensureSeeded();
     const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
-    return row ? mapProductRow(row) : null;
+    return row ? mapProductRow(row, true) : null;
   } catch (error) {
     console.error('getProductRecord failed:', error);
     throw new Error('Failed to load product.', { cause: error });
@@ -588,6 +618,7 @@ export async function getStoreSettings(): Promise<StoreSettingsDto> {
         promoDiscountPercent: 15,
         promoEnabled: true,
         supportEmail: 'studio@jorero.com',
+        outfitBuilderEnabled: true,
       };
     }
     return {
@@ -597,6 +628,8 @@ export async function getStoreSettings(): Promise<StoreSettingsDto> {
       promoDiscountPercent: row.promoDiscountPercent,
       promoEnabled: row.promoEnabled,
       supportEmail: row.supportEmail,
+      ...(row.whatsappNumber ? { whatsappNumber: row.whatsappNumber } : {}),
+      outfitBuilderEnabled: row.outfitBuilderEnabled,
     };
   } catch (error) {
     console.error('getStoreSettings failed:', error);
@@ -621,6 +654,8 @@ export async function updateStoreSettings(
       promoDiscountPercent: row.promoDiscountPercent,
       promoEnabled: row.promoEnabled,
       supportEmail: row.supportEmail,
+      ...(row.whatsappNumber ? { whatsappNumber: row.whatsappNumber } : {}),
+      outfitBuilderEnabled: row.outfitBuilderEnabled,
     };
   } catch (error) {
     console.error('updateStoreSettings failed:', error);
