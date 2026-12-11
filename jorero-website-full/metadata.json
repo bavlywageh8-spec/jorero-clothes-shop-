@@ -1,6 +1,0 @@
-{
-  "name": "jorero — Minimalist Fashion Storefront",
-  "description": "Clean, minimalist editorial fashion storefront with dual light and dark mode support, curated streetwear essentials, shopping bag, and order tracking.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
