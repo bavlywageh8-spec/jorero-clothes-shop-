@@ -1272,7 +1272,7 @@ async function startServer() {
   });
 
   app.get('/api/admin/export-sql', requireRole('admin'), (_req, res) => {
-    const sqlPath = path.resolve(__dirname, 'database', 'schema.sql');
+    const sqlPath = path.resolve(__dirname, 'jorero-database-schema.sql');
     if (!fs.existsSync(sqlPath)) {
       res.status(404).json({ error: 'SQL schema file not found' });
       return;

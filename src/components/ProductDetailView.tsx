@@ -12,7 +12,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatEgp, UI_COPY } from '../data/catalog';
 import {
   colorsOf,
@@ -291,7 +291,7 @@ export function ProductDetailView({
       </div>
     );
 
-  const infoTabs: Array<{ id: InfoTab; label: string; body: JSX.Element }> = [
+  const infoTabs: Array<{ id: InfoTab; label: string; body: ReactNode }> = [
     { id: 'description', label: t('Description', 'الوصف'), body: descriptionBody },
     { id: 'additional', label: t('Additional Information', 'معلومات إضافية'), body: additionalBody },
     { id: 'reviews', label: t('Reviews', 'التقييمات'), body: reviewsBody },
