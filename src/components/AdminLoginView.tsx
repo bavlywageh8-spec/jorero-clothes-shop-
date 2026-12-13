@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
+import { testApi, type ApiTestResult } from '../lib/apiConfig.ts';
 import { Language } from '../types';
 
 interface AdminLoginViewProps {
@@ -28,6 +29,9 @@ export function AdminLoginView({
 
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [serverReachable, setServerReachable] = useState(true);
+  const [check, setCheck] = useState<ApiTestResult | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [statusProblem, setStatusProblem] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -35,6 +39,14 @@ export function AdminLoginView({
   const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const runCheck = async () => {
+    setChecking(true);
+    const result = await testApi(t);
+    setCheck(result);
+    setChecking(false);
+    return result;
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -45,14 +57,24 @@ export function AdminLoginView({
         if (!data) {
           setServerReachable(false);
           setConfigured(true);
+          runCheck();
+          return;
+        }
+        if (!res.ok) {
+          // The server answered but it has a problem (for example the database login is wrong)
+          setConfigured(true);
+          setStatusProblem(String(data.error || data.message || `HTTP ${res.status}`).slice(0, 220));
+          runCheck();
           return;
         }
         setConfigured(Boolean(data.configured));
+        setCheck({ ok: true, address: '', summary: t('Server connected.', 'الخادم متصل.'), hint: '' });
       })
       .catch(() => {
         if (mounted) {
           setServerReachable(false);
           setConfigured(true);
+          runCheck();
         }
       });
     return () => {
@@ -71,8 +93,8 @@ export function AdminLoginView({
   }, []);
 
   const serverMessage = t(
-    'The admin server is not reachable. The admin panel needs the jorero server and database, which GitHub Pages cannot run on its own.',
-    'تعذر الوصول إلى خادم لوحة التحكم. تحتاج لوحة التحكم إلى خادم jorero وقاعدة البيانات، ولا يمكن لـ GitHub Pages تشغيلهما وحده.'
+    'The admin server is not reachable. See the connection test below for the reason.',
+    'تعذر الوصول إلى خادم لوحة التحكم. راجع فحص الاتصال أدناه لمعرفة السبب.'
   );
 
   const handleSubmit = async (e: FormEvent) => {
@@ -90,6 +112,7 @@ export function AdminLoginView({
       if (!data) {
         setServerReachable(false);
         setError(serverMessage);
+        runCheck();
         return;
       }
       if (!res.ok) {
@@ -106,6 +129,7 @@ export function AdminLoginView({
     } catch {
       setServerReachable(false);
       setError(serverMessage);
+      runCheck();
     } finally {
       setLoading(false);
     }
@@ -256,6 +280,34 @@ export function AdminLoginView({
           )}
           {error && (
             <p className="text-xs font-medium text-red-700 bg-red-500/10 p-3 rounded-xl">{error}</p>
+          )}
+          {statusProblem && (
+            <p className="text-xs font-medium text-red-700 bg-red-500/10 p-3 rounded-xl">
+              {t('The server answered with a problem: ', 'الخادم أرجع مشكلة: ')}
+              {statusProblem}
+            </p>
+          )}
+          {check && !check.ok && (
+            <div className="rounded-xl bg-black/5 p-3 text-[11px] leading-relaxed text-zinc-800 space-y-1">
+              <p className="font-semibold">{t('Connection test', 'فحص الاتصال')}</p>
+              <p className="break-all">
+                {t('Address: ', 'العنوان: ')}
+                <span className="font-mono">{check.address}</span>
+              </p>
+              <p>
+                {t('Result: ', 'النتيجة: ')}
+                {check.summary}
+              </p>
+              <p>{check.hint}</p>
+              <button
+                type="button"
+                onClick={runCheck}
+                disabled={checking}
+                className="mt-1 underline underline-offset-2 text-[#6B4A2B] cursor-pointer disabled:opacity-60"
+              >
+                {checking ? '...' : t('Check again', 'افحص مرة أخرى')}
+              </button>
+            </div>
           )}
 
           <button

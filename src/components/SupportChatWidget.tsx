@@ -1,3 +1,4 @@
+import { getApiBase } from '../lib/apiConfig.ts';
 import { MessageCircle, Send, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { isJsonResponse } from '../lib/staticStore';
@@ -57,6 +58,40 @@ export function SupportChatWidget({
 
   useEffect(() => {
     if (!thread?.id || !threadToken) return;
+
+    // With an external API (Supabase) there is no WebSocket, so ask for news every few seconds.
+    const apiBase = getApiBase();
+    if (apiBase) {
+      let stopped = false;
+      const poll = async () => {
+        try {
+          const res = await fetch(`/api/support/threads/${encodeURIComponent(thread.id)}`, {
+            headers: { 'x-thread-token': threadToken },
+          });
+          if (!res.ok || stopped) return;
+          const data = (await res.json()) as { thread?: SupportThread };
+          const fresh = data.thread;
+          if (!fresh) return;
+          setThread((prev) => {
+            if (!prev) return fresh;
+            if (prev.messages.length === fresh.messages.length) return prev;
+            const known = new Set(prev.messages.map((m) => m.id));
+            const newAdmin = fresh.messages.filter((m) => !known.has(m.id) && m.sender === 'admin');
+            if (newAdmin.length > 0 && !openRef.current) {
+              setUnreadReplyCount((count) => count + newAdmin.length);
+            }
+            return fresh;
+          });
+        } catch {
+          // Try again on the next round
+        }
+      };
+      const timer = window.setInterval(poll, 4000);
+      return () => {
+        stopped = true;
+        window.clearInterval(timer);
+      };
+    }
 
     let cancelled = false;
 

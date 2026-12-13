@@ -8,6 +8,8 @@ interface OrderReviewViewProps {
   order: OrderRecord | null;
   onBack: () => void;
   onReviewSubmitted: () => void;
+  /** True when the page opens automatically right after the customer placed the order */
+  afterOrder?: boolean;
 }
 
 export function OrderReviewView({
@@ -15,6 +17,7 @@ export function OrderReviewView({
   order,
   onBack,
   onReviewSubmitted,
+  afterOrder = false,
 }: OrderReviewViewProps) {
   const [stars, setStars] = useState<number>(5);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
@@ -71,8 +74,24 @@ export function OrderReviewView({
         className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white mb-6 cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>{lang === 'en' ? 'Back to Order' : 'العودة للطلب'}</span>
+        <span>
+          {afterOrder
+            ? lang === 'en'
+              ? 'Skip for now'
+              : 'تخطي الآن'
+            : lang === 'en'
+            ? 'Back to Order'
+            : 'العودة للطلب'}
+        </span>
       </button>
+
+      {afterOrder && (
+        <div className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+          {lang === 'en'
+            ? `Your order ${order?.id ?? ''} is confirmed. Thank you for shopping with jorero!`
+            : `تم تأكيد طلبك ${order?.id ?? ''}. شكراً لتسوقك مع جوريرو!`}
+        </div>
+      )}
 
       <div className="rounded-2xl bg-white dark:bg-[#121215] border border-stone-200 dark:border-zinc-800/80 p-7 sm:p-10 space-y-7">
         <div className="space-y-1.5">
@@ -85,7 +104,11 @@ export function OrderReviewView({
             {lang === 'en' ? 'Share Your Review' : 'شاركنا تقييمك'}
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            {lang === 'en'
+            {afterOrder
+              ? lang === 'en'
+                ? 'How was your shopping experience? Rate it with stars. Your name and a comment are optional.'
+                : 'كيف كانت تجربة التسوق؟ قيّمها بالنجوم. الاسم والتعليق اختياريان.'
+              : lang === 'en'
               ? 'Rate your jorero order with stars. Adding your name or a written comment is completely optional.'
               : 'قيّم طلبك بالنجوم. كتابة اسمك أو تعليقك اختياري تماماً.'}
           </p>

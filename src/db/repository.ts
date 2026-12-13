@@ -496,10 +496,10 @@ export async function listProducts(): Promise<ProductDto[]> {
   try {
     await ensureSeeded();
     const rows = await db.select().from(products).orderBy(desc(products.createdAt));
-    return rows.map((row) => mapProductRow(row));
+    return rows.map(mapProductRow);
   } catch (error) {
     console.error('listProducts failed:', error);
-    return INITIAL_PRODUCTS;
+    throw new Error('Database query failed. Please try again later.', { cause: error });
   }
 }
 
@@ -633,15 +633,7 @@ export async function getStoreSettings(): Promise<StoreSettingsDto> {
     };
   } catch (error) {
     console.error('getStoreSettings failed:', error);
-    return {
-      storeName: 'jorero',
-      freeShippingThresholdEgp: 1000,
-      promoCode: 'MOOD15',
-      promoDiscountPercent: 15,
-      promoEnabled: true,
-      supportEmail: 'studio@jorero.com',
-      outfitBuilderEnabled: true,
-    };
+    throw new Error('Failed to load store settings.', { cause: error });
   }
 }
 
@@ -1118,7 +1110,7 @@ export async function listOrderReviews(): Promise<OrderReviewDto[]> {
     }));
   } catch (error) {
     console.error('listOrderReviews failed:', error);
-    return [];
+    throw new Error('Failed to load reviews.', { cause: error });
   }
 }
 

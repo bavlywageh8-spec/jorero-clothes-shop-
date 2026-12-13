@@ -385,6 +385,17 @@ export function AccountView({
                     <span>{lang === 'en' ? 'Logout' : 'تسجيل الخروج'}</span>
                   </button>
                 </nav>
+
+                <div className="mt-5 pt-5 border-t border-stone-200 dark:border-zinc-800">
+                  <button
+                    type="button"
+                    onClick={onBackToStore}
+                    className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-xl border border-stone-300 dark:border-zinc-700 text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:border-[#C8A887] hover:text-[#9A7148] dark:hover:text-[#C8A887] transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                    <span>{lang === 'en' ? 'Back to shop' : 'العودة للمتجر'}</span>
+                  </button>
+                </div>
               </div>
             </aside>
 
@@ -607,7 +618,6 @@ export function AccountView({
                   initialOrder={trackFocus}
                   myOrders={customerOrders}
                   tone="profile"
-                  onOpenReview={onOpenReview}
                 />
                 </div>
               )}

@@ -5,9 +5,17 @@ import { Language } from '../types';
 interface ReviewThanksViewProps {
   lang: Language;
   onContinueShopping: () => void;
+  orderId?: string;
+  /** Only for signed-in customers */
+  onViewOrders?: () => void;
 }
 
-export function ReviewThanksView({ lang, onContinueShopping }: ReviewThanksViewProps) {
+export function ReviewThanksView({
+  lang,
+  onContinueShopping,
+  orderId,
+  onViewOrders,
+}: ReviewThanksViewProps) {
   return (
     <div className="max-w-[600px] mx-auto px-4 sm:px-8 py-16 sm:py-24">
       <motion.div
@@ -35,7 +43,22 @@ export function ReviewThanksView({ lang, onContinueShopping }: ReviewThanksViewP
           </p>
         </div>
 
-        <div className="pt-2">
+        {orderId && (
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+            {lang === 'en' ? `Your order ${orderId} is on its way to being prepared.` : `طلبك ${orderId} قيد التجهيز.`}
+          </p>
+        )}
+
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+          {onViewOrders && (
+            <button
+              type="button"
+              onClick={onViewOrders}
+              className="px-7 h-11 rounded-xl border border-stone-300 dark:border-zinc-700 text-sm font-semibold text-zinc-800 dark:text-zinc-100 hover:border-[#C8A887] transition-colors cursor-pointer"
+            >
+              {lang === 'en' ? 'View my orders' : 'عرض طلباتي'}
+            </button>
+          )}
           <button
             type="button"
             onClick={onContinueShopping}

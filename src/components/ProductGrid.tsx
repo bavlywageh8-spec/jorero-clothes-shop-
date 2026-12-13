@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Eye, Heart, Package } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, Heart, Package, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { formatEgp, UI_COPY } from '../data/catalog';
 import { CategoryFilter, GarmentSize, Language, Product } from '../types';
@@ -30,6 +30,7 @@ export function ProductGrid({
   onResetFilters,
   onToggleWishlist,
   onSelectProduct,
+  onQuickAdd,
 }: ProductGridProps) {
   const [imgErrors, setImgErrors] = useState<Record<string, boolean>>({});
   const copy = UI_COPY[lang];
@@ -223,20 +224,33 @@ export function ProductGrid({
                     </button>
                   </div>
 
-                  <div className="flex items-baseline justify-between gap-2 pt-1 border-t border-stone-100 dark:border-zinc-800/70">
-                    <div className="flex items-baseline gap-2 tabular-nums">
-                      <span className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
-                        {formatEgp(product.priceEgp, lang)}
-                      </span>
-                      {product.originalPriceEgp && (
-                        <span className="text-xs text-zinc-400 dark:text-zinc-500 line-through">
-                          {formatEgp(product.originalPriceEgp, lang)}
+                  <div className="flex items-end justify-between gap-3 pt-3 border-t border-stone-100 dark:border-zinc-800/70">
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2 tabular-nums">
+                        <span className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">
+                          {formatEgp(product.priceEgp, lang)}
                         </span>
-                      )}
+                        {product.originalPriceEgp && (
+                          <span className="text-xs text-zinc-400 dark:text-zinc-500 line-through">
+                            {formatEgp(product.originalPriceEgp, lang)}
+                          </span>
+                        )}
+                      </div>
+                      <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">
+                        {product.colorName[lang]}
+                      </span>
                     </div>
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                      {product.colorName[lang]}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onQuickAdd(product, (product.sizes.includes('M') ? 'M' : product.sizes[0]) as GarmentSize)
+                      }
+                      disabled={typeof product.stock === 'number' && product.stock <= 0}
+                      aria-label={`${lang === 'en' ? 'Add to cart' : 'أضف إلى السلة'}: ${product.name[lang]}`}
+                      className="w-10 h-10 shrink-0 rounded-xl border border-stone-300 dark:border-zinc-700 flex items-center justify-center text-zinc-800 dark:text-zinc-200 hover:border-[#C8A887] hover:text-[#9A7148] dark:hover:text-[#C8A887] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               </article>

@@ -6,11 +6,10 @@ interface OrderTrackViewProps {
   lang: Language;
   initialOrder: OrderRecord | null;
   onBack: () => void;
-  onOpenReview: (order: OrderRecord) => void;
 }
 
 /** Standalone tracking page for guests. Signed-in customers track inside their profile. */
-export function OrderTrackView({ lang, initialOrder, onBack, onOpenReview }: OrderTrackViewProps) {
+export function OrderTrackView({ lang, initialOrder, onBack }: OrderTrackViewProps) {
   return (
     <div className="max-w-[980px] mx-auto px-4 sm:px-8 py-8 sm:py-12 space-y-6">
       <button
@@ -26,7 +25,6 @@ export function OrderTrackView({ lang, initialOrder, onBack, onOpenReview }: Ord
         lang={lang}
         initialOrder={initialOrder}
         tone="page"
-        onOpenReview={onOpenReview}
       />
     </div>
   );

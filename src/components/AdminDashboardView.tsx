@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { formatEgp, normalizeProducts } from '../data/catalog';
+import { getApiBase } from '../lib/apiConfig.ts';
 import { AdminProductsTable } from './AdminProductsTable';
 import {
   AdminMessage,
@@ -129,9 +130,36 @@ export function AdminDashboardView({
     loadDashboard();
   }, [loadDashboard]);
 
-  // Real-time WebSocket link for Admin Messages
+  // With an external API (Supabase) there is no WebSocket: refresh the messages every few seconds.
+  useEffect(() => {
+    const apiBase = getApiBase();
+    if (!apiBase || !adminToken || activeTab !== 'messages') return;
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const res = await fetch('/api/admin/dashboard', {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (!res.ok || stopped) return;
+        const json: DashboardPayload = await res.json();
+        setData((prev) =>
+          prev ? { ...prev, supportThreads: json.supportThreads, messages: json.messages ?? prev.messages } : prev
+        );
+      } catch {
+        // Try again on the next round
+      }
+    };
+    const timer = window.setInterval(poll, 6000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [adminToken, activeTab]);
+
+  // Real-time WebSocket link for Admin Messages (only when the server is on the same address)
   useEffect(() => {
     if (!adminToken) return;
+    if (getApiBase()) return;
     let cancelled = false;
 
     const connect = () => {

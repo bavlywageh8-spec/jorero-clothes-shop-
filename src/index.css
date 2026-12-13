@@ -33,3 +33,26 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Clothes hanging on the rail (home page) */
+@keyframes jr-sway {
+  0%,
+  100% {
+    transform: rotate(-1.4deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+.jr-sway {
+  transform-origin: 50% 0;
+  animation: jr-sway 6s ease-in-out infinite;
+}
+.jr-sway:hover {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jr-sway {
+    animation: none;
+  }
+}

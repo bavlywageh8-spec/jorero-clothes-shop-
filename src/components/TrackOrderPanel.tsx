@@ -1,4 +1,4 @@
-import { Check, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { formatEgp } from '../data/catalog';
 import { isJsonResponse, lookupLocalOrder } from '../lib/staticStore';
@@ -12,7 +12,6 @@ interface TrackOrderPanelProps {
   myOrders?: OrderRecord[];
   /** 'page' = standalone page card colours, 'profile' = colours used inside the profile. */
   tone?: 'page' | 'profile';
-  onOpenReview: (order: OrderRecord) => void;
 }
 
 const normalizeId = (id: string) => id.trim().toUpperCase().replace(/^#/, '');
@@ -36,7 +35,6 @@ export function TrackOrderPanel({
   initialOrder,
   myOrders = [],
   tone = 'page',
-  onOpenReview,
 }: TrackOrderPanelProps) {
   const t = (en: string, ar: string) => (lang === 'en' ? en : ar);
 
@@ -195,7 +193,7 @@ export function TrackOrderPanel({
                     <div
                       className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${
                         done
-                          ? 'bg-[#4D9E4D] text-white'
+                          ? 'bg-[#2FBF5B] text-white shadow-[0_0_16px_rgba(47,191,91,0.55)]'
                           : 'bg-stone-200 dark:bg-zinc-800 text-zinc-400'
                       }`}
                     >
@@ -214,7 +212,9 @@ export function TrackOrderPanel({
                   {idx < steps.length - 1 && (
                     <div
                       className={`flex-1 h-0.5 mx-2 sm:mx-4 -mt-6 ${
-                        s.num < activeStep ? 'bg-[#4D9E4D]' : 'bg-stone-200 dark:bg-zinc-800'
+                        s.num < activeStep
+                          ? 'bg-[#2FBF5B] shadow-[0_0_10px_rgba(47,191,91,0.6)]'
+                          : 'bg-stone-200 dark:bg-zinc-800'
                       }`}
                     />
                   )}
@@ -264,20 +264,6 @@ export function TrackOrderPanel({
               ))}
             </ul>
           )}
-
-          <div className="pt-4 border-t border-stone-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
-              {t('How was your experience with this order?', 'كيف كانت تجربتك مع هذا الطلب؟')}
-            </p>
-            <button
-              type="button"
-              onClick={() => onOpenReview(order)}
-              className="inline-flex items-center justify-center gap-2 px-5 h-10 rounded-xl bg-[#C8A887] hover:bg-[#D6B99B] text-zinc-950 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Star className="w-4 h-4 fill-zinc-950" />
-              <span>{t('Write a Review', 'اكتب تقييمك')}</span>
-            </button>
-          </div>
         </div>
       )}
     </div>

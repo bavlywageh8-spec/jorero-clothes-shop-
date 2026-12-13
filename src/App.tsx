@@ -11,6 +11,7 @@ import { AdminLoginView } from './components/AdminLoginView';
 import { CartView } from './components/CartView';
 import { CheckoutView } from './components/CheckoutView';
 import { Footer } from './components/Footer';
+import { HangingRail } from './components/HangingRail';
 import { Header, type NavSection } from './components/Header';
 import { BestSellersSection } from './components/BestSellersSection';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -90,6 +91,7 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [shopCollection, setShopCollection] = useState<ShopCollection>('all');
+  const [reviewAfterOrder, setReviewAfterOrder] = useState(false);
   const [storeReviews, setStoreReviews] = useState<OrderReview[]>([]);
   const [trackedOrder, setTrackedOrder] = useState<OrderRecord | null>(null);
   const [accountInitialTab, setAccountInitialTab] = useState<AccountTab>('profile');
@@ -630,7 +632,11 @@ export default function App() {
             onRemovePromo={handleRemovePromo}
             onPlaceOrder={handlePlaceOrder}
             onOrderConfirmed={(order) => {
-              openTrackOrder(order);
+              // The review page opens by itself right after the order.
+              setTrackedOrder(order);
+              setReviewAfterOrder(true);
+              setAppView('order-review');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
               showToast(copy.cart.orderConfirmed);
             }}
             onBackToCart={() => {
@@ -646,17 +652,22 @@ export default function App() {
               setAppView(customer ? 'account' : 'store');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onOpenReview={(order) => {
-              setTrackedOrder(order);
-              setAppView('order-review');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
           />
         ) : appView === 'order-review' ? (
           <OrderReviewView
             lang={lang}
             order={trackedOrder}
-            onBack={() => openTrackOrder()}
+            afterOrder={reviewAfterOrder}
+            onBack={() => {
+              setReviewAfterOrder(false);
+              if (customer) {
+                setAccountInitialTab('orders');
+                setAppView('account');
+              } else {
+                handleNavigate('home');
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onReviewSubmitted={() => {
               syncStorefront();
               setAppView('review-thanks');
@@ -666,11 +677,32 @@ export default function App() {
         ) : appView === 'review-thanks' ? (
           <ReviewThanksView
             lang={lang}
-            onContinueShopping={() => handleNavigate('home')}
+            orderId={trackedOrder?.id}
+            onContinueShopping={() => {
+              setReviewAfterOrder(false);
+              handleNavigate('home');
+            }}
+            onViewOrders={
+              customer
+                ? () => {
+                    setReviewAfterOrder(false);
+                    setAccountInitialTab('orders');
+                    setAppView('account');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                : undefined
+            }
           />
         ) : (
           <>
             <HeroCarousel lang={lang} onCtaClick={handleHeroCta} />
+
+            <HangingRail
+              lang={lang}
+              products={products}
+              onSelectProduct={openProductPage}
+              onShopAll={() => handleNavigate('shop')}
+            />
 
             <BestSellersSection
               lang={lang}
@@ -678,13 +710,6 @@ export default function App() {
               onSelectProduct={openProductPage}
               onQuickView={setQuickViewProduct}
               onViewAll={() => handleNavigate('best')}
-            />
-
-            <OutfitBuilder
-              lang={lang}
-              products={products}
-              enabled={storeSettings.outfitBuilderEnabled !== false}
-              onAddToCart={handleAddToCart}
             />
 
             <NewArrivalsSection
@@ -711,6 +736,13 @@ export default function App() {
               onToggleWishlist={handleToggleWishlist}
               onSelectProduct={openProductPage}
               onQuickAdd={(product, size) => handleAddToCart(product, size, 1)}
+            />
+
+            <OutfitBuilder
+              lang={lang}
+              products={products}
+              enabled={storeSettings.outfitBuilderEnabled !== false}
+              onAddToCart={handleAddToCart}
             />
 
             <OffersSection

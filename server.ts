@@ -38,21 +38,14 @@ import {
   updateStoreSettings,
 } from './src/db/repository.ts';
 import { getOrCreateUser } from './src/db/users.ts';
-import { adminAuth } from './src/lib/firebase-admin.ts';
+import { verifyFirebaseIdToken } from './src/lib/firebase-verify.ts';
+import { createSessionToken, readSessionToken, type SessionEntry } from './src/lib/sessionToken.ts';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-interface SessionEntry {
-  token: string;
-  role: 'admin' | 'customer';
-  email: string;
-  name: string;
-  uid?: string;
-  createdAt: number;
-}
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -77,7 +70,11 @@ function constantTimeEquals(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-const sessions = new Map<string, SessionEntry>();
+const sessions = {
+  get: (token: string) => readSessionToken(token),
+  // Tokens are signed, so there is nothing stored to delete. They expire on their own.
+  delete: (_token: string) => undefined,
+};
 const wsClients = new Map<WebSocket, { role: 'admin' | 'customer'; threadId?: string }>();
 
 const monthlySales = [
@@ -197,8 +194,21 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-async function startServer() {
+async function startServer(options: { edge?: boolean } = {}) {
   const app = express();
+  // On Supabase the address can arrive with or without the function name in front
+  // (".../api/admin/status" or "/admin/status"). Make both work.
+  if (options.edge) {
+    app.use((req, _res, next) => {
+      const [path, query = ''] = (req.url || '/').split('?');
+      let fixed = path;
+      if (fixed.startsWith('/api/api/')) fixed = fixed.slice(4);
+      else if (fixed !== '/api' && !fixed.startsWith('/api/')) fixed = `/api${fixed === '/' ? '' : fixed}`;
+      req.url = query ? `${fixed}?${query}` : fixed;
+      next();
+    });
+  }
+
   // Optional: allow the storefront to be hosted somewhere else (for example GitHub Pages).
   // Set CORS_ORIGIN to a comma separated list such as https://yourname.github.io
   const allowedOrigins = (process.env.CORS_ORIGIN || '')
@@ -207,10 +217,15 @@ async function startServer() {
     .filter(Boolean);
   app.use((req, res, next) => {
     const origin = req.headers.origin;
-    if (origin && allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
+    const allowAll = allowedOrigins.length === 0 || allowedOrigins.includes('*');
+    if (origin && (allowAll || allowedOrigins.includes(origin.replace(/\/+$/, '')))) {
+      res.setHeader('Access-Control-Allow-Origin', allowAll ? '*' : origin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        String(req.headers['access-control-request-headers'] || 'Content-Type, Authorization, x-thread-token')
+      );
+      res.setHeader('Access-Control-Max-Age', '86400');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
     }
     if (req.method === 'OPTIONS') {
@@ -422,7 +437,7 @@ async function startServer() {
         return;
       }
 
-      const decoded = await adminAuth.verifyIdToken(idToken);
+      const decoded = await verifyFirebaseIdToken(idToken);
       const email = (decoded.email || '').trim().toLowerCase();
       if (!email) {
         res.status(400).json({ error: 'Account email unavailable from provider.' });
@@ -450,14 +465,11 @@ async function startServer() {
         });
       }
 
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, {
-        token,
+      const token = createSessionToken({
         role: 'customer',
         email,
         name: existingCustomer.name,
         uid: decoded.uid,
-        createdAt: Date.now(),
       });
 
       res.json({
@@ -513,13 +525,10 @@ async function startServer() {
         createdAt: 'Dec 03, 2026',
       });
 
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, {
-        token,
+      const token = createSessionToken({
         role: 'customer',
         email: account.email,
         name: account.name,
-        createdAt: Date.now(),
       });
 
       res.status(201).json({
@@ -554,13 +563,10 @@ async function startServer() {
         return;
       }
 
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, {
-        token,
+      const token = createSessionToken({
         role: 'customer',
         email: account.email,
         name: account.name,
-        createdAt: Date.now(),
       });
 
       res.json({
@@ -683,13 +689,10 @@ async function startServer() {
       const normalizedEmail = email.trim().toLowerCase();
       await createAdminRecord(normalizedEmail, hashPassword(password));
 
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, {
-        token,
+      const token = createSessionToken({
         role: 'admin',
         email: normalizedEmail,
         name: 'Administrator',
-        createdAt: Date.now(),
       });
 
       res.status(201).json({
@@ -740,13 +743,10 @@ async function startServer() {
         }
       }
 
-      const token = crypto.randomBytes(32).toString('hex');
-      sessions.set(token, {
-        token,
+      const token = createSessionToken({
         role: 'admin',
         email: normalizedEmail,
         name: 'Administrator',
-        createdAt: Date.now(),
       });
 
       res.json({
@@ -1272,13 +1272,21 @@ async function startServer() {
   });
 
   app.get('/api/admin/export-sql', requireRole('admin'), (_req, res) => {
-    const sqlPath = path.resolve(__dirname, 'jorero-database-schema.sql');
+    const sqlPath = path.resolve(__dirname, 'database', 'schema.sql');
     if (!fs.existsSync(sqlPath)) {
       res.status(404).json({ error: 'SQL schema file not found' });
       return;
     }
     res.download(sqlPath, 'jorero-database-schema.sql');
   });
+
+  // Health check (open https://YOUR-PROJECT.supabase.co/functions/v1/api/health to test)
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, time: new Date().toISOString() });
+  });
+
+  // On Supabase Edge Functions only the API is needed.
+  if (options.edge) return app;
 
   // Vite dev middleware or static dist serving
   const isProd = process.env.NODE_ENV === 'production';
@@ -1429,4 +1437,11 @@ async function startServer() {
   });
 }
 
-startServer();
+/** Used by the Supabase Edge Function (supabase/functions/api/index.ts) */
+export async function createEdgeApp() {
+  return startServer({ edge: true });
+}
+
+if (!process.env.JORERO_EDGE) {
+  startServer();
+}
