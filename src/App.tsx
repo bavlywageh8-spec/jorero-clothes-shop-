@@ -416,6 +416,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // After the admin saved the Supabase address the page reloads: open the admin login again.
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('jorero-open-admin') === '1') {
+        window.sessionStorage.removeItem('jorero-open-admin');
+        setAppView('admin-login');
+      }
+    } catch {
+      // Ignore storage problems
+    }
+  }, []);
+
   const handleTriggerAdmin = () => {
     if (adminToken) {
       setAppView('admin-dashboard');
@@ -702,14 +714,7 @@ export default function App() {
               products={products}
               onSelectProduct={openProductPage}
               onShopAll={() => handleNavigate('shop')}
-            />
-
-            <BestSellersSection
-              lang={lang}
-              products={products}
-              onSelectProduct={openProductPage}
-              onQuickView={setQuickViewProduct}
-              onViewAll={() => handleNavigate('best')}
+              onAddToCart={handleAddToCart}
             />
 
             <NewArrivalsSection
@@ -718,6 +723,21 @@ export default function App() {
               wishlistIds={wishlistIds}
               onToggleWishlist={handleToggleWishlist}
               onSelectProduct={openProductPage}
+            />
+
+            <OutfitBuilder
+              lang={lang}
+              products={products}
+              enabled={storeSettings.outfitBuilderEnabled !== false}
+              onAddToCart={handleAddToCart}
+            />
+
+            <BestSellersSection
+              lang={lang}
+              products={products}
+              onSelectProduct={openProductPage}
+              onQuickView={setQuickViewProduct}
+              onViewAll={() => handleNavigate('best')}
             />
 
             <ProductGrid
@@ -736,13 +756,6 @@ export default function App() {
               onToggleWishlist={handleToggleWishlist}
               onSelectProduct={openProductPage}
               onQuickAdd={(product, size) => handleAddToCart(product, size, 1)}
-            />
-
-            <OutfitBuilder
-              lang={lang}
-              products={products}
-              enabled={storeSettings.outfitBuilderEnabled !== false}
-              onAddToCart={handleAddToCart}
             />
 
             <OffersSection

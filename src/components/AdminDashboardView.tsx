@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { formatEgp, normalizeProducts } from '../data/catalog';
-import { getApiBase } from '../lib/apiConfig.ts';
+import { getApiBase, githubConfigEditLink, isApiOnlyLocal } from '../lib/apiConfig.ts';
 import { AdminProductsTable } from './AdminProductsTable';
 import {
   AdminMessage,
@@ -649,6 +649,41 @@ export function AdminDashboardView({
 
         {/* Main Content */}
         <main className="flex-1 p-5 sm:p-8 max-w-[1180px] w-full">
+          {isApiOnlyLocal() && (
+            <div className="mb-6 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200 space-y-2">
+              <p className="font-semibold">One more step so your customers see these products</p>
+              <p>
+                Your admin works because the address is saved in this browser only. Put the same address in the
+                file <span className="font-mono">public/config.js</span> in your GitHub repo:
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="rounded-lg bg-black/10 dark:bg-black/30 px-3 py-2 text-xs break-all">
+                  {`window.JORERO_CONFIG = { apiUrl: "${getApiBase()}" };`}
+                </code>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigator.clipboard
+                      ?.writeText(`window.JORERO_CONFIG = { apiUrl: "${getApiBase()}" };`)
+                      .catch(() => undefined)
+                  }
+                  className="h-9 px-4 rounded-full bg-amber-600 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Copy
+                </button>
+                {githubConfigEditLink() && (
+                  <a
+                    href={githubConfigEditLink() as string}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-9 px-4 rounded-full border border-amber-600 text-xs font-semibold inline-flex items-center"
+                  >
+                    Open the file on GitHub
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
           {loading || !data ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((n) => (

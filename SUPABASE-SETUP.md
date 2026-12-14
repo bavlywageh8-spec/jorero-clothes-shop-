@@ -34,12 +34,15 @@ Supabase -> **Edge Functions** -> Deploy a new function -> name it exactly **`ap
 | `CORS_ORIGIN` | your site address, for example `https://yourname.github.io` (optional) |
 
 ## Step 4 - tell the shop where the server is
-Open the file **`public/config.js`** in your GitHub repo (pencil icon) and paste your address:
+**A) To open the admin page (fastest):** open your shop, tap the jorero logo 5 times, and on the sign-in page
+paste your Supabase address (Supabase -> Project Settings -> API -> **Project URL**, like
+`https://abcdefghijk.supabase.co`) into the box and press **Save and test**. The page reloads and you can sign in.
+
+**B) So your customers see your products too:** after you sign in, the admin page shows a yellow box with one line
+and a button to open `public/config.js` on GitHub. Paste the line there, commit, and wait for the green check in the
+**Actions** tab:
 
     window.JORERO_CONFIG = { apiUrl: "https://YOUR-PROJECT-REF.supabase.co/functions/v1" };
-
-Commit. Wait for the green check in the **Actions** tab, then refresh the site with Cmd + Shift + R.
-(Instead of this file you can also use a GitHub Actions variable named `VITE_API_URL`.)
 
 ## Test
 Open `https://YOUR-PROJECT-REF.supabase.co/functions/v1/api/health` in the browser. You should see `{"ok":true,...}`.

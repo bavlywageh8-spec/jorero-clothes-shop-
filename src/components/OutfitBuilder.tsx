@@ -62,10 +62,9 @@ export function OutfitBuilder({ lang, products, enabled, onAddToCart }: OutfitBu
   };
 
   const arrowBtn =
-    'w-9 h-9 rounded-full bg-white/90 dark:bg-black/60 text-zinc-900 dark:text-white border border-stone-300 dark:border-white/15 flex items-center justify-center shadow cursor-pointer hover:scale-105 transition-transform';
+    'w-11 h-11 rounded-full bg-white text-zinc-900 border border-stone-200 dark:border-transparent shadow-md flex items-center justify-center cursor-pointer hover:scale-105 transition-transform';
 
   const piece = (
-    which: 'top' | 'bottom',
     product: Product,
     pick: Pick,
     setPick: (p: Pick) => void,
@@ -73,17 +72,19 @@ export function OutfitBuilder({ lang, products, enabled, onAddToCart }: OutfitBu
   ) => {
     const colors = colorsOf(product);
     return (
-      <div className="py-4 border-t border-stone-200 dark:border-zinc-800">
+      <div className="py-5 border-t border-stone-300/70 dark:border-zinc-800">
         <p className="text-[10px] tracking-[0.25em] uppercase text-zinc-500">{label}</p>
-        <div className="mt-1.5 flex items-baseline justify-between gap-3">
-          <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <div className="mt-2 flex items-baseline justify-between gap-3">
+          <p className="text-base font-bold text-zinc-950 dark:text-zinc-50">
             {product.name[lang]}{' '}
-            <span className="font-normal text-zinc-500">· {colors[pick.color]?.name[lang]}</span>
+            <span className="font-normal text-sm text-zinc-500">· {colors[pick.color]?.name[lang]}</span>
           </p>
-          <span className="text-sm tabular-nums text-zinc-900 dark:text-zinc-100">{formatEgp(product.priceEgp, lang)}</span>
+          <span className="text-sm tabular-nums font-medium text-zinc-900 dark:text-zinc-100">
+            {formatEgp(product.priceEgp, lang)}
+          </span>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex items-center gap-2.5">
             {colors.map((c, ci) => (
               <button
                 key={c.hex + ci}
@@ -91,14 +92,17 @@ export function OutfitBuilder({ lang, products, enabled, onAddToCart }: OutfitBu
                 aria-label={`${label} ${c.name[lang]}`}
                 title={c.name[lang]}
                 onClick={() => setPick({ ...pick, color: ci })}
-                className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
-                  pick.color === ci ? 'border-[#C8A887] ring-2 ring-[#C8A887]/40' : 'border-stone-300 dark:border-zinc-700'
+                className={`w-7 h-7 rounded-full border cursor-pointer transition-shadow ${
+                  pick.color === ci
+                    ? 'border-zinc-950 dark:border-white ring-2 ring-offset-2 ring-zinc-950 dark:ring-white ring-offset-[#F4F3EF] dark:ring-offset-[#101013]'
+                    : 'border-stone-300 dark:border-zinc-700'
                 }`}
                 style={{ backgroundColor: c.hex }}
               />
             ))}
           </div>
-          <div className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="hidden sm:block w-px h-6 bg-stone-300 dark:bg-zinc-700" />
+          <div className="flex items-center gap-2">
             {product.sizes.map((s) => (
               <button
                 key={s}
@@ -106,10 +110,10 @@ export function OutfitBuilder({ lang, products, enabled, onAddToCart }: OutfitBu
                 aria-label={`${label} size ${s}`}
                 aria-pressed={pick.size === s}
                 onClick={() => setPick({ ...pick, size: s })}
-                className={`min-w-[34px] h-8 px-2 rounded-full text-xs font-semibold border cursor-pointer ${
+                className={`min-w-[44px] h-10 px-4 rounded-full text-sm font-semibold border cursor-pointer transition-colors ${
                   pick.size === s
-                    ? 'bg-zinc-900 dark:bg-[#C8A887] border-zinc-900 dark:border-[#C8A887] text-white dark:text-zinc-950'
-                    : 'border-stone-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
+                    ? 'bg-zinc-950 dark:bg-white border-zinc-950 dark:border-white text-white dark:text-zinc-950'
+                    : 'border-stone-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-zinc-500'
                 }`}
               >
                 {s}
@@ -121,78 +125,117 @@ export function OutfitBuilder({ lang, products, enabled, onAddToCart }: OutfitBu
     );
   };
 
-  const tile = (which: 'top' | 'bottom', product: Product, pick: Pick) => (
-    <div className="relative h-[230px] sm:h-[270px] rounded-2xl overflow-hidden bg-[#1C1C20]">
+  const tile = (product: Product, pick: Pick, position: 'top' | 'bottom') => (
+    <div
+      className={`relative aspect-square bg-[#1C1C20] overflow-hidden ${
+        position === 'top' ? 'rounded-t-[28px]' : 'rounded-b-[28px]'
+      }`}
+    >
       <img
         src={galleryFor(product, pick.color)[0]}
         alt={product.name[lang]}
         referrerPolicy="no-referrer"
-        className="w-full h-full object-contain"
+        className="w-full h-full object-cover object-[50%_38%]"
       />
-      <div className="absolute inset-y-0 start-3 flex items-center">
-        <button type="button" aria-label={`Previous ${which}`} onClick={() => step(which, -1)} className={arrowBtn}>
-          <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
-        </button>
-      </div>
-      <div className="absolute inset-y-0 end-3 flex items-center">
-        <button type="button" aria-label={`Next ${which}`} onClick={() => step(which, 1)} className={arrowBtn}>
-          <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-        </button>
-      </div>
     </div>
   );
 
   return (
     <section
       aria-label={t('Outfit builder', 'صمم إطلالتك')}
-      className="mt-14 bg-stone-100/70 dark:bg-[#101013] border-y border-stone-200 dark:border-zinc-800/80"
+      className="bg-[#F4F3EF] dark:bg-[#101013] border-y border-stone-200 dark:border-zinc-800/80"
     >
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-10 sm:py-14 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-center">
-        <div className="space-y-3">
-          {tile('top', topProduct, top)}
-          {tile('bottom', bottomProduct, bottom)}
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+        {/* The figure: top above bottom, arrows on both sides of each piece */}
+        <div className="relative mx-auto w-full max-w-[620px]">
+          <div className="relative mx-auto w-[54%] max-w-[320px] shadow-[0_30px_40px_-24px_rgba(0,0,0,0.5)] rounded-[28px]">
+            {tile(topProduct, top, 'top')}
+            {tile(bottomProduct, bottom, 'bottom')}
+          </div>
+          <p
+            aria-hidden="true"
+            className="mt-6 text-center text-[10px] tracking-[0.3em] uppercase text-zinc-500"
+          >
+            JORERO — MIX &amp; MATCH
+          </p>
+
+          <button
+            type="button"
+            aria-label="Previous top"
+            onClick={() => step('top', -1)}
+            className={`${arrowBtn} absolute start-0 top-[22%] -translate-y-1/2`}
+          >
+            <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next top"
+            onClick={() => step('top', 1)}
+            className={`${arrowBtn} absolute end-0 top-[22%] -translate-y-1/2`}
+          >
+            <ChevronRight className="w-5 h-5 rtl:rotate-180" />
+          </button>
+          <button
+            type="button"
+            aria-label="Previous bottom"
+            onClick={() => step('bottom', -1)}
+            className={`${arrowBtn} absolute start-0 top-[66%] -translate-y-1/2`}
+          >
+            <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next bottom"
+            onClick={() => step('bottom', 1)}
+            className={`${arrowBtn} absolute end-0 top-[66%] -translate-y-1/2`}
+          >
+            <ChevronRight className="w-5 h-5 rtl:rotate-180" />
+          </button>
         </div>
 
         <div>
           <p className="text-[10px] tracking-[0.3em] uppercase text-zinc-500">{t('Outfit builder', 'صمم إطلالتك')}</p>
-          <h2 className="mt-2 text-4xl sm:text-5xl font-extrabold tracking-tight uppercase text-zinc-900 dark:text-zinc-50">
-            {t('Build your', 'صمم')} <span className="text-zinc-400 dark:text-zinc-500">{t('fit.', 'إطلالتك.')}</span>
+          <h2 className="mt-3 text-5xl sm:text-6xl font-extrabold tracking-tight uppercase leading-[0.95] text-zinc-950 dark:text-zinc-50">
+            {t('Build your', 'صمم')}{' '}
+            <span className="text-zinc-400 dark:text-zinc-500">{t('fit.', 'إطلالتك.')}</span>
           </h2>
-          <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400 max-w-md">
+          <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400 max-w-md leading-relaxed">
             {t(
               "Pick a top, pick a bottom, add the whole look in one tap. Can't decide? Roll the dice.",
               'اختر قطعة علوية وقطعة سفلية وأضف الإطلالة كاملة بضغطة واحدة. لا تستطيع الاختيار؟ جرّب الحظ.'
             )}
           </p>
 
-          <div className="mt-6">
-            {piece('top', topProduct, top, setTop, t('Top', 'علوي'))}
-            {piece('bottom', bottomProduct, bottom, setBottom, t('Bottom', 'سفلي'))}
+          <div className="mt-7">
+            {piece(topProduct, top, setTop, t('Top', 'علوي'))}
+            {piece(bottomProduct, bottom, setBottom, t('Bottom', 'سفلي'))}
           </div>
 
-          <div className="pt-4 border-t border-stone-200 dark:border-zinc-800 flex items-baseline justify-between">
+          <div className="py-5 border-t border-stone-300/70 dark:border-zinc-800 flex items-baseline justify-between">
             <span className="text-[10px] tracking-[0.25em] uppercase text-zinc-500">{t('Outfit total', 'إجمالي الإطلالة')}</span>
-            <span className="text-3xl font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">{formatEgp(total, lang)}</span>
+            <span className="text-3xl sm:text-4xl font-extrabold tabular-nums text-zinc-950 dark:text-zinc-50">
+              {formatEgp(total, lang)}
+            </span>
           </div>
 
-          <div className="mt-5 flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={roll}
               aria-label={t('Roll the dice', 'اختيار عشوائي')}
-              className="w-12 h-12 shrink-0 rounded-full border border-stone-300 dark:border-zinc-700 flex items-center justify-center text-zinc-800 dark:text-zinc-200 hover:border-[#C8A887] cursor-pointer"
+              className="w-14 h-14 shrink-0 rounded-full border border-zinc-900 dark:border-zinc-600 flex items-center justify-center text-zinc-900 dark:text-zinc-100 hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             >
               <Dices className="w-5 h-5" />
             </button>
             <button
               type="button"
               onClick={addWholeLook}
-              className="flex-1 h-12 rounded-full bg-zinc-900 dark:bg-[#D1B08E] hover:opacity-90 text-white dark:text-zinc-950 text-sm font-bold cursor-pointer transition-opacity"
+              className="flex-1 h-14 rounded-full bg-zinc-950 dark:bg-[#D1B08E] hover:opacity-90 text-white dark:text-zinc-950 text-sm font-bold cursor-pointer transition-opacity"
             >
               {t('Add the outfit to cart', 'أضف الإطلالة إلى السلة')}
             </button>
           </div>
-          <p className="mt-3 text-[11px] text-zinc-500 tabular-nums">
+          <p className="mt-4 text-[11px] text-zinc-500 tabular-nums">
             {tops.length * bottoms.length} {t('possible outfits', 'إطلالة ممكنة')}
           </p>
         </div>

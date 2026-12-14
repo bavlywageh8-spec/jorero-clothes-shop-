@@ -1,6 +1,13 @@
 import { ArrowLeft, ArrowUpRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
-import { testApi, type ApiTestResult } from '../lib/apiConfig.ts';
+import {
+  clearLocalApiUrl,
+  getLocalApiUrl,
+  normalizeApiUrl,
+  saveLocalApiUrl,
+  testApi,
+  type ApiTestResult,
+} from '../lib/apiConfig.ts';
 import { Language } from '../types';
 
 interface AdminLoginViewProps {
@@ -32,6 +39,8 @@ export function AdminLoginView({
   const [check, setCheck] = useState<ApiTestResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [statusProblem, setStatusProblem] = useState<string | null>(null);
+  const [addressInput, setAddressInput] = useState(getLocalApiUrl());
+  const [addressError, setAddressError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -39,6 +48,37 @@ export function AdminLoginView({
   const [forgotOpen, setForgotOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Saves the Supabase address in this browser, then reloads so every request uses it.
+  const saveAddress = () => {
+    const normalized = normalizeApiUrl(addressInput);
+    if (!normalized) {
+      setAddressError(
+        t(
+          'That does not look like a web address. Example: https://abcdefghijk.supabase.co',
+          'هذا ليس عنواناً صحيحاً. مثال: https://abcdefghijk.supabase.co'
+        )
+      );
+      return;
+    }
+    saveLocalApiUrl(normalized);
+    try {
+      window.sessionStorage.setItem('jorero-open-admin', '1');
+    } catch {
+      // Ignore storage problems
+    }
+    window.location.reload();
+  };
+
+  const removeSavedAddress = () => {
+    clearLocalApiUrl();
+    try {
+      window.sessionStorage.setItem('jorero-open-admin', '1');
+    } catch {
+      // Ignore storage problems
+    }
+    window.location.reload();
+  };
 
   const runCheck = async () => {
     setChecking(true);
@@ -299,14 +339,62 @@ export function AdminLoginView({
                 {check.summary}
               </p>
               <p>{check.hint}</p>
-              <button
-                type="button"
-                onClick={runCheck}
-                disabled={checking}
-                className="mt-1 underline underline-offset-2 text-[#6B4A2B] cursor-pointer disabled:opacity-60"
-              >
-                {checking ? '...' : t('Check again', 'افحص مرة أخرى')}
-              </button>
+
+              <div className="pt-2 space-y-1.5">
+                <label htmlFor="admin-api-address" className="block font-semibold">
+                  {t('Your Supabase address', 'عنوان Supabase الخاص بك')}
+                </label>
+                <input
+                  id="admin-api-address"
+                  type="url"
+                  value={addressInput}
+                  onChange={(e) => {
+                    setAddressInput(e.target.value);
+                    setAddressError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      saveAddress();
+                    }
+                  }}
+                  placeholder="https://abcdefghijk.supabase.co"
+                  className="w-full h-10 rounded-lg bg-white/70 border border-stone-300/80 px-3 text-xs font-mono text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#B89468]"
+                />
+                {addressError && <p className="text-red-700">{addressError}</p>}
+                <p className="text-zinc-600">
+                  {t(
+                    'Find it in Supabase: Project Settings > API > Project URL. You can paste it as it is.',
+                    'تجده في Supabase: Project Settings > API > Project URL. الصقه كما هو.'
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={saveAddress}
+                    className="h-9 px-4 rounded-full bg-[#1B1916] text-white text-xs font-semibold cursor-pointer hover:bg-black"
+                  >
+                    {t('Save and test', 'حفظ وفحص')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={runCheck}
+                    disabled={checking}
+                    className="underline underline-offset-2 text-[#6B4A2B] cursor-pointer disabled:opacity-60"
+                  >
+                    {checking ? '...' : t('Check again', 'افحص مرة أخرى')}
+                  </button>
+                  {getLocalApiUrl() && (
+                    <button
+                      type="button"
+                      onClick={removeSavedAddress}
+                      className="underline underline-offset-2 text-zinc-600 cursor-pointer"
+                    >
+                      {t('Remove saved address', 'حذف العنوان المحفوظ')}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

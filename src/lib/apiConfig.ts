@@ -4,16 +4,83 @@ declare global {
   }
 }
 
-/**
- * Address of the jorero server (for example the Supabase function):
- *   https://YOUR-REF.supabase.co/functions/v1
- * It is read from public/config.js first, then from the VITE_API_URL build setting.
- * Empty means "the server is on the same address as the shop".
- */
-export function getApiBase(): string {
+const LOCAL_KEY = 'jorero-api-url';
+
+/** Address typed on the admin login page. It only exists in this browser. */
+export function getLocalApiUrl(): string {
+  try {
+    return (window.localStorage.getItem(LOCAL_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function saveLocalApiUrl(url: string): void {
+  try {
+    window.localStorage.setItem(LOCAL_KEY, url);
+  } catch {
+    // Ignore storage problems
+  }
+}
+
+export function clearLocalApiUrl(): void {
+  try {
+    window.localStorage.removeItem(LOCAL_KEY);
+  } catch {
+    // Ignore storage problems
+  }
+}
+
+/** The address every visitor gets: public/config.js first, then the VITE_API_URL build setting. */
+export function getPublicApiBase(): string {
   const fromFile = (typeof window !== 'undefined' ? window.JORERO_CONFIG?.apiUrl : '') || '';
   const fromBuild = (import.meta.env.VITE_API_URL as string | undefined) || '';
   return (fromFile.trim() || fromBuild.trim()).replace(/\/+$/, '');
+}
+
+/**
+ * Address of the jorero server (for example the Supabase function):
+ *   https://YOUR-REF.supabase.co/functions/v1
+ * Order: the address saved on the admin login page (this browser only),
+ * then public/config.js, then the VITE_API_URL build setting.
+ * Empty means "the server is on the same address as the shop".
+ */
+export function getApiBase(): string {
+  return (getLocalApiUrl() || getPublicApiBase()).replace(/\/+$/, '');
+}
+
+/** True when the address works only in this browser and customers still do not have it. */
+export function isApiOnlyLocal(): boolean {
+  return Boolean(getLocalApiUrl()) && !getPublicApiBase();
+}
+
+/**
+ * Turns whatever the owner pasted into the right address.
+ *   https://abc.supabase.co                      -> https://abc.supabase.co/functions/v1
+ *   https://abc.supabase.co/functions/v1/api     -> https://abc.supabase.co/functions/v1
+ * Returns null when it is not a web address.
+ */
+export function normalizeApiUrl(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) return null;
+  if (url.hostname.endsWith('.supabase.co')) return `${url.origin}/functions/v1`;
+  const path = url.pathname.replace(/\/api(\/.*)?$/, '').replace(/\/+$/, '');
+  return `${url.origin}${path}`;
+}
+
+/** Link that opens public/config.js for editing in the owner's GitHub repo (when on github.io). */
+export function githubConfigEditLink(): string | null {
+  if (typeof window === 'undefined' || !window.location.hostname.endsWith('.github.io')) return null;
+  const owner = window.location.hostname.split('.')[0];
+  const repo = window.location.pathname.split('/')[1] || `${owner}.github.io`;
+  return `https://github.com/${owner}/${repo}/edit/main/public/config.js`;
 }
 
 export interface ApiTestResult {
@@ -28,8 +95,8 @@ export async function testApi(t: (en: string, ar: string) => string): Promise<Ap
   const base = getApiBase();
   const address = base || t('(not set)', '(غير محدد)');
   const notSetHint = t(
-    'No server address is set. Open public/config.js in your GitHub repo and paste your Supabase address (https://YOUR-REF.supabase.co/functions/v1) between the quotes, then wait for the green check in the Actions tab.',
-    'لم يتم تحديد عنوان الخادم. افتح الملف public/config.js في GitHub والصق عنوان Supabase بين علامتي الاقتباس، ثم انتظر العلامة الخضراء في تبويب Actions.'
+    'No server address is set yet. Paste your Supabase address in the box below and press Save and test.',
+    'لم يتم تحديد عنوان الخادم بعد. الصق عنوان Supabase في الخانة أدناه ثم اضغط حفظ وفحص.'
   );
 
   let res: Response;
